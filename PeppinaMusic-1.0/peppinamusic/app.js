@@ -548,6 +548,65 @@ async function openPlaylist(id) {
   };
 }
 
+
+// EDIT SONG DETAILS
+async function editTrackDetails(t) {
+  const title = prompt('Song title:', t.title || '');
+  if (title === null) return;
+
+  const artist = prompt('Artist:', t.artist || '');
+  if (artist === null) return;
+
+  const album = prompt('Album:', t.album || '');
+  if (album === null) return;
+
+  const genre = prompt('Genre:', t.genre || '');
+  if (genre === null) return;
+
+  const year = prompt('Year:', t.year || '');
+  if (year === null) return;
+
+  const details = {
+    title: title.trim(),
+    artist: artist.trim(),
+    album: album.trim(),
+    genre: genre.trim(),
+    year: year.trim()
+  };
+
+  if (!details.title) {
+    toast('Song title cannot be empty');
+    return;
+  }
+
+  try {
+    if (t.source === 'cloud') {
+      // Save metadata on the Cloudflare Worker so it is shared across devices.
+      await cloudRequest('/api/tracks/' + encodeURIComponent(t.cloudId), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(details)
+      });
+
+      toast('Cloud song details updated');
+      await refreshCloud();
+    } else {
+      // Save metadata in this browser for locally imported/downloaded songs.
+      const updated = { ...t, ...details };
+      await put('tracks', updated);
+
+      if (currentTrack && currentTrack.id === t.id) {
+        Object.assign(currentTrack, details);
+      }
+
+      await loadData();
+      toast('Song details updated');
+    }
+  } catch (e) {
+    toast('Could not update song: ' + e.message);
+  }
+}
+
 // CLOUD LOGIN
 async function cloudLogin() {
   const password = $('cloudPassword').value;
@@ -865,12 +924,16 @@ function bind() {
 
       const action = prompt(
         `Options for ${t.title}:\n` +
-        `1. ${t.liked ? 'Unlike' : 'Like'} song\n` +
-        '2. Add to playlist\n' +
-        '3. Remove from library'
+        '1. Edit song details\n' +
+        `2. ${t.liked ? 'Unlike' : 'Like'} song\n` +
+        '3. Add to playlist\n' +
+        '4. Remove from library'
       );
 
       if (action === '1') {
+        editTrackDetails(t);
+
+      } else if (action === '2') {
         t.liked = !t.liked;
 
         if (t.source === 'cloud') {
@@ -879,7 +942,7 @@ function bind() {
           put('tracks', t).then(loadData);
         }
 
-      } else if (action === '2') {
+      } else if (action === '3') {
         if (!playlists.length) {
           toast('Create a playlist first');
           return;
@@ -897,7 +960,7 @@ function bind() {
           put('playlists', pl).then(loadData);
         }
 
-      } else if (action === '3' && confirm(
+      } else if (action === '4' && confirm(
         'Remove this track from this device?'
       )) {
         if (t.source === 'cloud') {
