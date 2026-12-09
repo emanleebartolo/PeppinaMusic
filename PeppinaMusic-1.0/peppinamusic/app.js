@@ -1,4 +1,3 @@
-
 const DB_NAME = 'peppinamusic-db';
 const DB_VERSION = 1;
 
@@ -146,7 +145,7 @@ async function fetchCloudTracks() {
         artist: t.artist || 'Unknown artist',
         album: t.album || '',
         duration: Number(t.duration) || 0,
-        artwork: t.artwork || null,
+        artwork: t.artworkUrl || (t.artwork_key ? '/api/artwork/' + encodeURIComponent(t.artwork_key) : null) || t.artwork || null,
         source: 'cloud',
         liked: saved ? !!saved.liked : false,
         addedAt: saved?.addedAt ||
@@ -244,7 +243,6 @@ async function loadData() {
 
   await fetchCloudTracks();
 
-  // Keep local tracks and cloud tracks together in the main library.
   const localMusic = localTracks.filter(
     t => t.source !== 'cloud-saved'
   );
@@ -324,7 +322,6 @@ function playTrack(id, list = tracks) {
 
   if (!t) return;
 
-  // Cloud tracks are downloaded temporarily for playback.
   if (t.source === 'cloud' && !t.blob) {
     cloudPlay(t.cloudId);
     return;
@@ -411,7 +408,6 @@ async function toggleLike() {
   currentTrack.liked = !currentTrack.liked;
 
   if (currentTrack.source === 'cloud') {
-    // Save the cloud song's like status locally.
     const saved = localTracks.find(
       t => t.source === 'cloud-saved' &&
         t.cloudId === currentTrack.cloudId
@@ -548,7 +544,6 @@ async function openPlaylist(id) {
   };
 }
 
-
 // EDIT SONG DETAILS
 async function editTrackDetails(t) {
   const title = prompt('Song title:', t.title || '');
@@ -581,7 +576,6 @@ async function editTrackDetails(t) {
 
   try {
     if (t.source === 'cloud') {
-      // Save metadata on the Cloudflare Worker so it is shared across devices.
       await cloudRequest('/api/tracks/' + encodeURIComponent(t.cloudId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -591,7 +585,6 @@ async function editTrackDetails(t) {
       toast('Cloud song details updated');
       await refreshCloud();
     } else {
-      // Save metadata in this browser for locally imported/downloaded songs.
       const updated = { ...t, ...details };
       await put('tracks', updated);
 
@@ -604,6 +597,156 @@ async function editTrackDetails(t) {
     }
   } catch (e) {
     toast('Could not update song: ' + e.message);
+  }
+}
+
+// SONG COVER ARTWORK
+function imageFileToSquareJpeg(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please choose an image file.'));
+      return;
+    }
+
+    if (file.size > 12 * 1024 * 1024) {
+      reject(new Error('Please choose an image smaller than 12 MB.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const size = 600;
+        canvas.width = size;
+        canvas.height = size;
+
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - side) / 2;
+        const sy = (img.naturalHeight - side) / 2;
+
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+        canvas.toBlob(blob => {
+          URL.revokeObjectURL(objectUrl);
+
+          if (blob) resolve(blob);
+          else reject(new Error('Could not prepare this image.'));
+        }, 'image/jpeg', 0.88);
+
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        reject(error);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('This image could not be opened.'));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read the image.'));
+
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function changeTrackArtwork(t) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+
+  picker.onchange = async () => {
+    const file = picker.files && picker.files[0];
+    if (!file) return;
+
+    try {
+      toast('Preparing cover picture…');
+
+      const imageBlob = await imageFileToSquareJpeg(file);
+
+      if (t.source === 'cloud') {
+        const form = new FormData();
+        form.append('file', imageBlob, 'cover.jpg');
+
+        await cloudRequest(
+          '/api/tracks/' + encodeURIComponent(t.cloudId) + '/artwork',
+          {
+            method: 'POST',
+            body: form
+          }
+        );
+
+        toast('Cloud cover picture updated');
+        await loadData();
+
+        if (currentTrack && currentTrack.id === t.id) {
+          const refreshedTrack = tracks.find(x => x.id === t.id);
+          if (refreshedTrack) currentTrack = refreshedTrack;
+          updatePlayerUI();
+        }
+
+      } else {
+        const updated = {
+          ...t,
+          artwork: await blobToDataUrl(imageBlob)
+        };
+
+        await put('tracks', updated);
+
+        if (currentTrack && currentTrack.id === t.id) {
+          currentTrack.artwork = updated.artwork;
+          updatePlayerUI();
+        }
+
+        await loadData();
+        toast('Song cover picture updated on this device');
+      }
+
+    } catch (error) {
+      toast('Could not update cover: ' + error.message);
+    }
+  };
+
+  picker.click();
+}
+
+async function removeTrackArtwork(t) {
+  if (!confirm('Remove this song cover picture?')) return;
+
+  try {
+    if (t.source === 'cloud') {
+      await cloudRequest(
+        '/api/tracks/' + encodeURIComponent(t.cloudId) + '/artwork',
+        { method: 'DELETE' }
+      );
+    } else {
+      const updated = { ...t, artwork: null };
+      await put('tracks', updated);
+    }
+
+    if (currentTrack && currentTrack.id === t.id) {
+      currentTrack.artwork = null;
+      updatePlayerUI();
+    }
+
+    await loadData();
+    toast('Cover picture removed');
+
+  } catch (error) {
+    toast('Could not remove cover: ' + error.message);
   }
 }
 
@@ -796,6 +939,7 @@ async function cloudSave(id) {
 
     const blob = await r.blob();
     const cloudId = String(id);
+
     const cloudTrack = cloudTracks.find(
       t => t.cloudId === cloudId
     );
@@ -927,7 +1071,9 @@ function bind() {
         '1. Edit song details\n' +
         `2. ${t.liked ? 'Unlike' : 'Like'} song\n` +
         '3. Add to playlist\n' +
-        '4. Remove from library'
+        '4. Remove from library\n' +
+        '5. Change cover picture\n' +
+        '6. Remove cover picture'
       );
 
       if (action === '1') {
@@ -959,6 +1105,12 @@ function bind() {
           pl.trackIds.push(t.id);
           put('playlists', pl).then(loadData);
         }
+
+      } else if (action === '5') {
+        changeTrackArtwork(t);
+
+      } else if (action === '6') {
+        removeTrackArtwork(t);
 
       } else if (action === '4' && confirm(
         'Remove this track from this device?'
