@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101114" />
+  <meta name="description" content="Your personal music, everywhere. PeppinaMusic is a private music library and player." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>PeppinaMusic</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="brand" data-view="home" aria-label="PeppinaMusic home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>Peppina<span class="brand-light">Music</span></span>
+      </button>
+      <div class="top-actions">
+        <button class="icon-btn" id="searchToggle" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+        <button class="avatar" id="settingsBtn" aria-label="Settings">P</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="search-panel hidden" id="searchPanel">
+        <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="searchInput" type="search" placeholder="Songs, artists or albums" autocomplete="off" /></label>
+      </section>
+
+      <section class="view active" id="view-home">
+        <div class="greeting-row"><div><p class="eyebrow" id="greeting">YOUR MUSIC, YOUR WAY</p><h1>Your sound.<br><span>Your space.</span></h1></div><div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="hero-card">
+          <div class="hero-copy"><span class="pill"><span class="status-dot"></span> YOUR PRIVATE MUSIC SPACE</span><h2>All your music.<br>One place.</h2><p>Bring your collection together and take it wherever you go.</p><button class="primary-btn" id="heroImport"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Add your music</button></div>
+          <div class="hero-art" aria-hidden="true"><div class="vinyl"><div class="vinyl-label"></div></div><div class="hero-glow"></div></div>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Recently added</h2></div><button class="text-btn" data-view="library">See all <span>→</span></button></div>
+        <div class="track-list" id="recentTracks"><div class="empty-state compact"><div class="empty-icon">♫</div><div><strong>Your music starts here</strong><p>Import a few songs to fill this space.</p></div></div></div>
+        <div class="section-heading section-gap"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Made for you</h2></div></div>
+        <div class="quick-grid"><button class="quick-card liked-card" data-view="favorites"><span class="quick-icon heart-icon">♥</span><strong>Liked songs</strong><small id="likedCount">0 tracks</small></button><button class="quick-card playlist-card" data-view="playlists"><span class="quick-icon">♫</span><strong>Your playlists</strong><small id="playlistCount">Create your first</small></button></div>
+      </section>
+
+      <section class="view" id="view-library">
+        <div class="page-heading"><p class="eyebrow">THE COLLECTION</p><h1>Your library</h1><p class="subheading">Every track in your personal collection.</p></div>
+        <div class="toolbar"><span id="libraryCount">0 tracks</span><button class="outline-btn" id="libraryImport"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Import music</button></div>
+        <div class="track-list large-list" id="libraryTracks"></div>
+      </section>
+
+      <section class="view" id="view-favorites">
+        <div class="page-heading"><p class="eyebrow">THE GOOD ONES</p><h1>Liked songs</h1><p class="subheading">The tracks you want to come back to.</p></div>
+        <div class="toolbar"><span id="favoritesCount">0 tracks</span><button class="text-btn" id="playFavorites">Play all <span>▶</span></button></div>
+        <div class="track-list large-list" id="favoriteTracks"></div>
+      </section>
+
+      <section class="view" id="view-playlists">
+        <div class="page-heading"><p class="eyebrow">SET THE MOOD</p><h1>Playlists</h1><p class="subheading">Soundtracks for every side of you.</p></div>
+        <div class="toolbar"><span id="playlistTotal">Your collections</span><button class="outline-btn" id="createPlaylist"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> New playlist</button></div>
+        <div class="playlist-grid" id="playlistGrid"></div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="page-heading"><p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="subheading">Manage your music and cloud connection.</p></div>
+        <div class="settings-card"><div class="settings-title"><div class="settings-symbol">☁</div><div><strong>Cloud music library</strong><p>Connect PeppinaMusic to your private Cloudflare R2 storage.</p></div></div><label class="field-label" for="cloudUrl">Cloud Worker URL</label><input class="text-field" id="cloudUrl" placeholder="https://your-worker.your-subdomain.workers.dev" inputmode="url" /><div class="settings-actions"><button class="primary-btn" id="saveCloud">Save connection</button><button class="outline-btn" id="testCloud">Test connection</button></div><p class="helper-text" id="cloudStatus">Not connected. Local music works without a cloud connection.</p></div>
+        <div class="settings-card"><div class="settings-title"><div class="settings-symbol">⇧</div><div><strong>Cloud library sync</strong><p>Upload this device's music or browse tracks already in your cloud library.</p></div></div><div class="settings-actions wrap-actions"><button class="outline-btn" id="uploadAll">Upload local tracks</button><button class="outline-btn" id="refreshCloud">Refresh cloud library</button></div><div id="cloudTracks" class="cloud-list"><p class="helper-text">Connect your Cloudflare Worker to see cloud tracks here.</p></div></div>
+        <div class="settings-card"><div class="settings-title"><div class="settings-symbol">▣</div><div><strong>Storage on this device</strong><p id="storageInfo">Your imported music is stored in this browser.</p></div></div><button class="danger-btn" id="clearLocal">Clear local music from this device</button></div>
+        <p class="version-note">PEPPINAMUSIC · VERSION 1.0</p>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="home"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button>
+      <button class="nav-item" data-view="library"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg></span><span>Library</span></button>
+      <button class="nav-item" data-view="playlists"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h8"/><path d="M19 15v6m-3-3h6"/></svg></span><span>Playlists</span></button>
+      <button class="nav-item" data-view="favorites"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M20.8 8.7c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg></span><span>Liked</span></button>
+    </nav>
+
+    <div class="mini-player hidden" id="miniPlayer"><button class="mini-art" id="miniOpen" aria-label="Open player">♫</button><button class="mini-meta" id="miniMeta"><strong id="miniTitle">Not playing</strong><span id="miniArtist">Choose a song</span></button><button class="mini-like" id="miniLike" aria-label="Like song">♡</button><button class="mini-play" id="miniPlay" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></svg></button><div class="mini-progress" id="miniProgress"></div></div>
+
+    <div class="player-overlay hidden" id="playerOverlay">
+      <div class="player-top"><button class="icon-btn" id="closePlayer" aria-label="Close player"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span>NOW PLAYING</span><button class="icon-btn" id="playerMore" aria-label="More options">•••</button></div>
+      <div class="player-art-wrap"><div class="player-art" id="playerArt">♫</div></div>
+      <div class="player-track-info"><div><h2 id="playerTitle">Choose a song</h2><p id="playerArtist">Your music library</p></div><button class="player-heart" id="playerLike" aria-label="Like song">♡</button></div>
+      <div class="seek-area"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"/><div class="time-row"><span id="currentTime">0:00</span><span id="duration">0:00</span></div></div>
+      <div class="player-controls"><button class="control-btn" id="shuffleBtn" aria-label="Shuffle">⤨</button><button class="control-btn" id="previousBtn" aria-label="Previous">|◀</button><button class="big-play" id="bigPlay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></svg></button><button class="control-btn" id="nextBtn" aria-label="Next">▶|</button><button class="control-btn" id="repeatBtn" aria-label="Repeat">↻</button></div>
+      <div class="player-bottom"><span>♫</span><span id="playingFrom">PEPPINAMUSIC LIBRARY</span><button id="queueBtn">☷</button></div>
+    </div>
+    <input id="fileInput" type="file" accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg" multiple hidden />
+    <audio id="audio" preload="metadata"></audio>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
