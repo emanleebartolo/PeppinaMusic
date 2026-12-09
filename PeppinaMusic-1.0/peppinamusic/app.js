@@ -274,10 +274,10 @@ async function openPlaylist(id){
 }
 
 // CLOUD REQUESTS
+// All cloud requests now go through the same website domain.
+// The Pages Function in functions/api/[[path]].js forwards them to the Worker.
 async function cloudRequest(path,opts={}){
-  if(!cloudUrl)throw new Error('Add your Cloud Worker URL in Settings first');
-
-  const url=cloudUrl.replace(/\/$/,'')+path;
+  const url=path;
 
   const res=await fetch(url,{
     ...opts,
@@ -381,7 +381,6 @@ async function refreshCloud(){
 }
 
 async function uploadAll(){
-  if(!cloudUrl){toast('Add your Cloud Worker URL in Settings first');return}
   if(!tracks.length){toast('Import music before uploading');return}
 
   let count=0;
@@ -577,7 +576,7 @@ function bind(){
   $('saveCloud').onclick=()=>{
     cloudUrl=$('cloudUrl').value.trim().replace(/\/$/,'');
     localStorage.setItem('pm-cloud-url',cloudUrl);
-    $('cloudStatus').textContent=cloudUrl?'Cloud Worker URL saved. Test the connection to continue.':'Cloud connection removed.';
+    $('cloudStatus').textContent=cloudUrl?'Cloud connection saved. Test the connection to continue.':'Cloud connection removed.';
     toast('Cloud settings saved');
   };
 
