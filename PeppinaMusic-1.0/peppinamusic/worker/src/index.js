@@ -1,4 +1,3 @@
-
 const APP_ORIGIN = "https://peppinamusic.pages.dev";
 const SESSION_COOKIE = "pm_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
@@ -237,7 +236,6 @@ export default {
         return new Response(null, { status: 204, headers });
       }
 
-      // Check required Cloudflare bindings.
       if (!env.DB || !env.MUSIC_BUCKET) {
         return json({ error: "Backend configuration missing" }, 500, request);
       }
@@ -303,7 +301,10 @@ export default {
         const tracks = result.results.map(track => ({
           ...track,
           size: undefined,
-          mediaUrl: `/api/media/${encodeURIComponent(track.file_key)}`
+          mediaUrl: `/api/media/${encodeURIComponent(track.file_key)}`,
+          artworkUrl: track.artwork_key
+            ? `/api/artwork/${encodeURIComponent(track.artwork_key)}`
+            : null
         }));
 
         return json({ tracks }, 200, request);
@@ -408,6 +409,100 @@ export default {
         `).bind(...values).run();
 
         return json({ ok: true }, 200, request);
+      }
+
+      // UPLOAD OR REMOVE A SONG COVER PICTURE
+      const artworkMatch = path.match(/^\/api\/tracks\/([^/]+)\/artwork$/);
+
+      if (artworkMatch && method === "POST") {
+        const id = decodeURIComponent(artworkMatch[1]);
+        const form = await request.formData();
+        const file = form.get("file");
+
+        if (
+          !file ||
+          typeof file === "string" ||
+          !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        ) {
+          return json({ error: "A valid image file is required" }, 400, request);
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+          return json({ error: "Cover pictures must be 5 MB or smaller" }, 413, request);
+        }
+
+        const existing = await env.DB.prepare(
+          "SELECT id, artwork_key FROM tracks WHERE id = ?"
+        ).bind(id).first();
+
+        if (!existing) {
+          return json({ error: "Track not found" }, 404, request);
+        }
+
+        const artworkKey = `artwork-${crypto.randomUUID()}.jpg`;
+
+        await env.MUSIC_BUCKET.put(artworkKey, file.stream(), {
+          httpMetadata: { contentType: file.type || "image/jpeg" }
+        });
+
+        try {
+          await env.DB.prepare(
+            "UPDATE tracks SET artwork_key = ? WHERE id = ?"
+          ).bind(artworkKey, id).run();
+        } catch (error) {
+          await env.MUSIC_BUCKET.delete(artworkKey);
+          throw error;
+        }
+
+        if (existing.artwork_key) {
+          await env.MUSIC_BUCKET.delete(existing.artwork_key);
+        }
+
+        return json({ ok: true, artwork_key: artworkKey }, 200, request);
+      }
+
+      if (artworkMatch && method === "DELETE") {
+        const id = decodeURIComponent(artworkMatch[1]);
+
+        const existing = await env.DB.prepare(
+          "SELECT id, artwork_key FROM tracks WHERE id = ?"
+        ).bind(id).first();
+
+        if (!existing) {
+          return json({ error: "Track not found" }, 404, request);
+        }
+
+        await env.DB.prepare(
+          "UPDATE tracks SET artwork_key = NULL WHERE id = ?"
+        ).bind(id).run();
+
+        if (existing.artwork_key) {
+          await env.MUSIC_BUCKET.delete(existing.artwork_key);
+        }
+
+        return json({ ok: true }, 200, request);
+      }
+
+      // STREAM A SONG COVER PICTURE
+      const artworkReadMatch = path.match(/^\/api\/artwork\/(.+)$/);
+
+      if (artworkReadMatch && method === "GET") {
+        const key = decodeURIComponent(artworkReadMatch[1]);
+        const object = await env.MUSIC_BUCKET.get(key);
+
+        if (!object) {
+          return json({ error: "Artwork not found" }, 404, request);
+        }
+
+        const responseHeaders = new Headers(corsHeaders(request));
+        object.writeHttpMetadata(responseHeaders);
+        responseHeaders.set("Cache-Control", "private, max-age=3600");
+        responseHeaders.set("Content-Length", String(object.size));
+
+        return new Response(object.body, {
+          status: 200,
+          headers: responseHeaders
+        });
       }
 
       // STREAM MUSIC
