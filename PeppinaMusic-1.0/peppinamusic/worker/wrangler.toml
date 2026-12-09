@@ -5,3 +5,8 @@ compatibility_date = "2026-12-09"
 [[r2_buckets]]
 binding = "MUSIC_BUCKET"
 bucket_name = "peppinamusic-library"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "peppinamusic-db"
+database_id = "4a8f701a-919f-4ae2-be2a-67d914f5581d"
