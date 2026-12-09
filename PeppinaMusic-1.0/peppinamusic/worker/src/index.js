@@ -1,39 +1,457 @@
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Range',
-  'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges'
-};
-const json = (data, status=200) => new Response(JSON.stringify(data), {status, headers:{...cors,'Content-Type':'application/json'}});
-function safeName(s){return String(s||'track').replace(/[^a-zA-Z0-9._ -]/g,'').slice(0,100)||'track'}
+
+const APP_ORIGIN = "https://peppinamusic.pages.dev";
+const SESSION_COOKIE = "pm_session";
+const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const MAX_UPLOAD = 100 * 1024 * 1024;
+
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin");
+  const headers = {
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Range",
+    "Access-Control-Expose-Headers":
+      "Content-Length, Content-Range, Accept-Ranges",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin"
+  };
+
+  if (origin === APP_ORIGIN) {
+    headers["Access-Control-Allow-Origin"] = APP_ORIGIN;
+  }
+
+  return headers;
+}
+
+function json(data, status = 200, request) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders(request),
+      "Content-Type": "application/json"
+    }
+  });
+}
+
+function safeName(value) {
+  return String(value || "track")
+    .replace(/[^a-zA-Z0-9._ -]/g, "")
+    .slice(0, 100) || "track";
+}
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function decode64url(value) {
+  const normal = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normal + "=".repeat((4 - normal.length % 4) % 4);
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+}
+
+async function sign(value, secret) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  return new Uint8Array(
+    await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(value)
+    )
+  );
+}
+
+async function createSession(secret) {
+  const payload = base64url(
+    new TextEncoder().encode(
+      JSON.stringify({
+        sub: "owner",
+        exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS
+      })
+    )
+  );
+
+  return payload + "." + base64url(await sign(payload, secret));
+}
+
+async function validSession(request, secret) {
+  if (!secret) return false;
+
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\s*)pm_session=([^;]+)/);
+  if (!match) return false;
+
+  try {
+    const [payload, signature] = match[1].split(".");
+    if (!payload || !signature) return false;
+
+    const expected = await sign(payload, secret);
+    const supplied = decode64url(signature);
+
+    if (expected.length !== supplied.length) return false;
+
+    let difference = 0;
+    for (let i = 0; i < expected.length; i++) {
+      difference |= expected[i] ^ supplied[i];
+    }
+    if (difference !== 0) return false;
+
+    const data = JSON.parse(
+      new TextDecoder().decode(decode64url(payload))
+    );
+
+    return data.sub === "owner" &&
+      data.exp > Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
+}
+
+async function passwordMatches(input, expected) {
+  if (!expected || typeof input !== "string") return false;
+
+  const a = new TextEncoder().encode(input);
+  const b = new TextEncoder().encode(expected);
+
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+
+  for (let i = 0; i < length; i++) {
+    difference |= (a[i] || 0) ^ (b[i] || 0);
+  }
+
+  return difference === 0;
+}
+
+function cookie(value, maxAge) {
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
+}
+
+async function getMedia(request, env, key) {
+  const object = await env.MUSIC_BUCKET.get(key);
+
+  if (!object) {
+    return json({ error: "Track not found" }, 404, request);
+  }
+
+  const headers = new Headers(corsHeaders(request));
+  object.writeHttpMetadata(headers);
+
+  headers.set("ETag", object.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", "private, no-store");
+
+  const range = request.headers.get("Range");
+
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+
+    if (!match || (!match[1] && !match[2])) {
+      return new Response(null, {
+        status: 416,
+        headers: {
+          ...Object.fromEntries(headers),
+          "Content-Range": `bytes */${object.size}`
+        }
+      });
+    }
+
+    let start;
+    let end;
+
+    if (!match[1]) {
+      const suffix = Number(match[2]);
+      start = Math.max(0, object.size - suffix);
+      end = object.size - 1;
+    } else {
+      start = Number(match[1]);
+      end = match[2] ? Number(match[2]) : object.size - 1;
+    }
+
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start >= object.size ||
+      end < start
+    ) {
+      return new Response(null, {
+        status: 416,
+        headers: {
+          ...Object.fromEntries(headers),
+          "Content-Range": `bytes */${object.size}`
+        }
+      });
+    }
+
+    end = Math.min(end, object.size - 1);
+
+    const length = end - start + 1;
+    const ranged = await env.MUSIC_BUCKET.get(key, {
+      range: { offset: start, length }
+    });
+
+    headers.set("Content-Range",
+      `bytes ${start}-${end}/${object.size}`);
+    headers.set("Content-Length", String(length));
+
+    return new Response(ranged.body, {
+      status: 206,
+      headers
+    });
+  }
+
+  headers.set("Content-Length", String(object.size));
+
+  return new Response(object.body, {
+    status: 200,
+    headers
+  });
+}
+
 export default {
   async fetch(request, env) {
-    if(request.method==='OPTIONS') return new Response(null,{headers:cors});
-    const url=new URL(request.url);
-    if(url.pathname==='/api/tracks' && request.method==='GET'){
-      const listed=await env.MUSIC_BUCKET.list({limit:1000});
-      const tracks=listed.objects.map(o=>({id:o.key,title:o.customMetadata?.title||o.key,artist:o.customMetadata?.artist||'Unknown artist',album:o.customMetadata?.album||'',size:o.size,uploaded:o.uploaded}));
-      return json({tracks});
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+    const headers = corsHeaders(request);
+
+    try {
+      if (
+        request.headers.get("Origin") &&
+        request.headers.get("Origin") !== APP_ORIGIN
+      ) {
+        return new Response("Forbidden origin", { status: 403 });
+      }
+
+      if (method === "OPTIONS") {
+        return new Response(null, { status: 204, headers });
+      }
+
+      // Check required Cloudflare bindings.
+      if (!env.DB || !env.MUSIC_BUCKET) {
+        return json({ error: "Backend configuration missing" }, 500, request);
+      }
+
+      // PRIVATE LOGIN
+      if (path === "/api/auth/login" && method === "POST") {
+        if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
+          return json({ error: "Authentication is not configured" }, 500, request);
+        }
+
+        const body = await request.json();
+
+        if (!await passwordMatches(body.password, env.ADMIN_PASSWORD)) {
+          return json({ error: "Incorrect password" }, 401, request);
+        }
+
+        const token = await createSession(env.SESSION_SECRET);
+
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+            "Set-Cookie": cookie(token, SESSION_SECONDS)
+          }
+        });
+      }
+
+      if (path === "/api/auth/session" && method === "GET") {
+        const authenticated = await validSession(
+          request,
+          env.SESSION_SECRET
+        );
+
+        return json({ authenticated }, 200, request);
+      }
+
+      if (path === "/api/auth/logout" && method === "POST") {
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+            "Set-Cookie": cookie("", 0)
+          }
+        });
+      }
+
+      // ALL OTHER API ROUTES REQUIRE LOGIN.
+      if (!await validSession(request, env.SESSION_SECRET)) {
+        return json({ error: "Authentication required" }, 401, request);
+      }
+
+      // GET MUSIC LIBRARY
+      if (path === "/api/tracks" && method === "GET") {
+        const result = await env.DB.prepare(`
+          SELECT id, title, artist, album, genre, year,
+                 duration, file_key, artwork_key, date_added
+          FROM tracks
+          ORDER BY date_added DESC
+        `).all();
+
+        const tracks = result.results.map(track => ({
+          ...track,
+          size: undefined,
+          mediaUrl: `/api/media/${encodeURIComponent(track.file_key)}`
+        }));
+
+        return json({ tracks }, 200, request);
+      }
+
+      // UPLOAD MUSIC
+      if (path === "/api/upload" && method === "POST") {
+        const form = await request.formData();
+        const file = form.get("file");
+
+        if (!file || typeof file === "string") {
+          return json({ error: "Audio file is required" }, 400, request);
+        }
+
+        if (file.size > MAX_UPLOAD) {
+          return json({
+            error: "Maximum upload size is 100 MB per track"
+          }, 413, request);
+        }
+
+        const key = `${crypto.randomUUID()}-${safeName(file.name)}`;
+
+        const title = String(form.get("title") || file.name);
+        const artist = String(form.get("artist") || "Unknown artist");
+        const album = String(form.get("album") || "");
+        const genre = String(form.get("genre") || "");
+
+        const yearValue = form.get("year");
+        const year = yearValue ? Number(yearValue) : null;
+
+        const durationValue = form.get("duration");
+        const duration = durationValue ? Number(durationValue) : null;
+
+        await env.MUSIC_BUCKET.put(
+          key,
+          file.stream(),
+          {
+            httpMetadata: {
+              contentType: file.type || "application/octet-stream"
+            },
+            customMetadata: { title, artist, album }
+          }
+        );
+
+        try {
+          await env.DB.prepare(`
+            INSERT INTO tracks
+              (id, title, artist, album, genre, year, duration, file_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            key, title, artist, album, genre, year, duration, key
+          ).run();
+        } catch (error) {
+          await env.MUSIC_BUCKET.delete(key);
+          throw error;
+        }
+
+        return json({ ok: true, id: key }, 201, request);
+      }
+
+      // EDIT SONG INFORMATION
+      const editMatch = path.match(/^\/api\/tracks\/([^/]+)$/);
+
+      if (editMatch && method === "PATCH") {
+        const id = decodeURIComponent(editMatch[1]);
+        const body = await request.json();
+
+        const existing = await env.DB.prepare(
+          "SELECT id FROM tracks WHERE id = ?"
+        ).bind(id).first();
+
+        if (!existing) {
+          return json({ error: "Track not found" }, 404, request);
+        }
+
+        const fields = ["title", "artist", "album", "genre", "year"];
+        const updates = [];
+        const values = [];
+
+        for (const field of fields) {
+          if (Object.prototype.hasOwnProperty.call(body, field)) {
+            updates.push(`${field} = ?`);
+            values.push(
+              field === "year"
+                ? (body[field] === "" || body[field] === null
+                    ? null : Number(body[field]))
+                : String(body[field])
+            );
+          }
+        }
+
+        if (!updates.length) {
+          return json({ error: "No editable fields supplied" }, 400, request);
+        }
+
+        values.push(id);
+
+        await env.DB.prepare(`
+          UPDATE tracks
+          SET ${updates.join(", ")}
+          WHERE id = ?
+        `).bind(...values).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
+      // STREAM MUSIC
+      const mediaMatch = path.match(/^\/api\/media\/(.+)$/);
+
+      if (mediaMatch && method === "GET") {
+        const key = decodeURIComponent(mediaMatch[1]);
+        return await getMedia(request, env, key);
+      }
+
+      // DELETE MUSIC
+      if (
+        (mediaMatch && method === "DELETE") ||
+        (editMatch && method === "DELETE")
+      ) {
+        const id = decodeURIComponent(
+          (mediaMatch || editMatch)[1]
+        );
+
+        const track = await env.DB.prepare(
+          "SELECT id, file_key FROM tracks WHERE id = ? OR file_key = ?"
+        ).bind(id, id).first();
+
+        if (!track) {
+          return json({ error: "Track not found" }, 404, request);
+        }
+
+        await env.MUSIC_BUCKET.delete(track.file_key);
+
+        await env.DB.prepare(
+          "DELETE FROM tracks WHERE id = ?"
+        ).bind(track.id).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
+      return json({ error: "Not found" }, 404, request);
+
+    } catch (error) {
+      console.error("PeppinaMusic API error:", error);
+
+      return json({
+        error: "Internal server error"
+      }, 500, request);
     }
-    if(url.pathname==='/api/upload' && request.method==='POST'){
-      const form=await request.formData();const file=form.get('file');
-      if(!file || typeof file==='string') return json({error:'Audio file is required'},400);
-      if(file.size>100*1024*1024) return json({error:'Maximum upload size is 100 MB per track'},413);
-      const key=`${crypto.randomUUID()}-${safeName(file.name)}`;
-      await env.MUSIC_BUCKET.put(key,file.stream(),{httpMetadata:{contentType:file.type||'application/octet-stream'},customMetadata:{title:String(form.get('title')||file.name),artist:String(form.get('artist')||'Unknown artist'),album:String(form.get('album')||'')}});
-      return json({ok:true,id:key});
-    }
-    if(url.pathname.startsWith('/api/media/') && request.method==='GET'){
-      const key=decodeURIComponent(url.pathname.slice('/api/media/'.length));const object=await env.MUSIC_BUCKET.get(key);
-      if(!object)return json({error:'Track not found'},404);
-      const headers=new Headers(cors);object.writeHttpMetadata(headers);headers.set('etag',object.httpEtag);headers.set('Accept-Ranges','bytes');
-      const range=request.headers.get('Range');
-      if(range){const match=/bytes=(\d*)-(\d*)/.exec(range);if(match){const start=Number(match[1]||0),end=match[2]?Number(match[2]):object.size-1;if(start>=object.size||end<start)return new Response(null,{status:416,headers:{...Object.fromEntries(headers),'Content-Range':`bytes */${object.size}`}});const length=Math.min(end,object.size-1)-start+1;const ranged=await env.MUSIC_BUCKET.get(key,{range:{offset:start,length}});headers.set('Content-Range',`bytes ${start}-${start+length-1}/${object.size}`);headers.set('Content-Length',String(length));return new Response(ranged.body,{status:206,headers});}}
-      headers.set('Content-Length',String(object.size));return new Response(object.body,{headers});
-    }
-    if(url.pathname.startsWith('/api/media/') && request.method==='DELETE'){
-      const key=decodeURIComponent(url.pathname.slice('/api/media/'.length));await env.MUSIC_BUCKET.delete(key);return json({ok:true});
-    }
-    return json({error:'Not found'},404);
   }
 };
