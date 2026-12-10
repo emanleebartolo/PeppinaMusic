@@ -429,7 +429,428 @@ function togglePlay() {
     return;
   }
 
-```javascript
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+
+  updatePlayerUI();
+}
+
+async function toggleLike() {
+  if (!currentTrack) return;
+
+  currentTrack.liked = !currentTrack.liked;
+
+  if (currentTrack.source === 'cloud') {
+    // Save the cloud song's like status locally.
+    const saved = localTracks.find(
+      t => t.source === 'cloud-saved' &&
+        t.cloudId === currentTrack.cloudId
+    );
+
+    await put('tracks', {
+      ...(saved || {}),
+      id: 'cloud-saved-' + currentTrack.cloudId,
+      cloudId: currentTrack.cloudId,
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+      liked: currentTrack.liked,
+      source: 'cloud-saved',
+      addedAt: Date.now()
+    });
+  } else {
+    await put('tracks', currentTrack);
+  }
+
+  await loadData();
+  updatePlayerUI();
+}
+
+function nextTrack(direction = 1) {
+  if (!queue.length) return;
+
+  let idx;
+
+  if (shuffle) idx = Math.floor(Math.random() * queue.length);
+  else idx = (queueIndex + direction + queue.length) % queue.length;
+
+  playTrack(queue[idx], tracks);
+}
+
+function openImport() {
+  $('fileInput').click();
+}
+
+function searchTracks(q) {
+  const query = q.trim().toLowerCase();
+  if (!query) return;
+
+  const matches = tracks.filter(t =>
+    [t.title, t.artist, t.album].join(' ')
+      .toLowerCase().includes(query)
+  );
+
+  $('libraryTracks').innerHTML = matches.length
+    ? matches.map(trackRow).join('')
+    : `<div class="empty-state">
+        <div class="empty-icon">⌕</div>
+        <div><strong>No matches found</strong>
+        <p>Try another song, artist or album.</p></div>
+      </div>`;
+
+  showView('library');
+}
+
+
+// PLAYLISTS
+async function createPlaylist() {
+  const name = prompt('Give your playlist a name');
+  if (!name || !name.trim()) return;
+
+  await put('playlists', {
+    id: uid(),
+    name: name.trim(),
+    trackIds: [],
+    createdAt: Date.now()
+  });
+
+  await loadData();
+  toast('Playlist created');
+}
+
+async function openPlaylist(id) {
+  const p = playlists.find(x => x.id === id);
+  if (!p) return;
+
+  const items = p.trackIds.map(id =>
+    tracks.find(t => t.id === id)
+  ).filter(Boolean);
+
+  $('playlistGrid').innerHTML = `
+    <div style="grid-column:1/-1">
+      <div class="toolbar">
+        <button class="text-btn" id="backPlaylists">← All playlists</button>
+        <button class="text-btn" id="addToPlaylist">+ Add songs</button>
+      </div>
+      <h2 style="font:700 25px 'Space Grotesk';margin:8px 0 15px">
+        ${esc(p.name)}
+      </h2>
+      <div class="track-list">
+        ${items.length
+          ? items.map(trackRow).join('')
+          : '<div class="empty-state"><div class="empty-icon">♫</div><div><strong>This playlist is empty</strong><p>Add songs from your library.</p></div></div>'}
+      </div>
+      <button class="danger-btn" id="deletePlaylist" style="margin-top:18px">
+        Delete playlist
+      </button>
+    </div>`;
+
+  $('backPlaylists').onclick = () => render();
+
+  $('addToPlaylist').onclick = async () => {
+    const available = tracks.filter(
+      t => !p.trackIds.includes(t.id)
+    );
+
+    if (!available.length) {
+      toast('All your tracks are already in this playlist');
+      return;
+    }
+
+    const choice = prompt(
+      'Enter the number of the track to add:\n' +
+      available.map((t, i) => `${i + 1}. ${t.title}`).join('\n')
+    );
+
+    const n = Number(choice) - 1;
+
+    if (available[n]) {
+      p.trackIds.push(available[n].id);
+      await put('playlists', p);
+      await loadData();
+      openPlaylist(id);
+    }
+  };
+
+  $('deletePlaylist').onclick = async () => {
+    if (confirm(`Delete playlist “${p.name}”?`)) {
+      await del('playlists', id);
+      await loadData();
+    }
+  };
+}
+
+// EDIT SONG DETAILS
+async function editTrackDetails(t) {
+  const title = prompt('Song title:', t.title || '');
+  if (title === null) return;
+
+  const artist = prompt('Artist:', t.artist || '');
+  if (artist === null) return;
+
+  const album = prompt('Album:', t.album || '');
+  if (album === null) return;
+
+  const genre = prompt('Genre:', t.genre || '');
+  if (genre === null) return;
+
+  const year = prompt('Year:', t.year || '');
+  if (year === null) return;
+
+  const details = {
+    title: title.trim(),
+    artist: artist.trim(),
+    album: album.trim(),
+    genre: genre.trim(),
+    year: year.trim()
+  };
+
+  if (!details.title) {
+    toast('Song title cannot be empty');
+    return;
+  }
+
+  try {
+    if (t.source === 'cloud') {
+      // Save metadata on the Cloudflare Worker so it is shared across devices.
+      await cloudRequest('/api/tracks/' + encodeURIComponent(t.cloudId), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(details)
+      });
+
+      toast('Cloud song details updated');
+      await refreshCloud();
+    } else {
+      // Save metadata in this browser for locally imported/downloaded songs.
+      const updated = { ...t, ...details };
+      await put('tracks', updated);
+
+      if (currentTrack && currentTrack.id === t.id) {
+        Object.assign(currentTrack, details);
+      }
+
+      await loadData();
+      toast('Song details updated');
+    }
+  } catch (e) {
+    toast('Could not update song: ' + e.message);
+  }
+}
+
+
+// SONG COVER ARTWORK
+function imageFileToSquareJpeg(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please choose an image file.'));
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      reject(new Error('Please choose an image smaller than 12 MB.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const size = 600;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - side) / 2;
+        const sy = (img.naturalHeight - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        canvas.toBlob(blob => {
+          URL.revokeObjectURL(objectUrl);
+          if (blob) resolve(blob);
+          else reject(new Error('Could not prepare this image.'));
+        }, 'image/jpeg', 0.88);
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        reject(error);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('This image could not be opened.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read the image.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function changeTrackArtwork(t) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+  picker.onchange = async () => {
+    const file = picker.files && picker.files[0];
+    if (!file) return;
+
+    try {
+      toast('Preparing cover picture…');
+      const imageBlob = await imageFileToSquareJpeg(file);
+
+      if (t.source === 'cloud') {
+        const form = new FormData();
+        form.append('file', imageBlob, 'cover.jpg');
+        await cloudRequest('/api/tracks/' + encodeURIComponent(t.cloudId) + '/artwork', {
+          method: 'POST',
+          body: form
+        });
+        toast('Cloud cover picture updated');
+        await loadData();
+        if (currentTrack && currentTrack.id === t.id) {
+          const refreshedTrack = tracks.find(x => x.id === t.id);
+          if (refreshedTrack) currentTrack = refreshedTrack;
+          updatePlayerUI();
+        }
+      } else {
+        const updated = { ...t, artwork: await blobToDataUrl(imageBlob) };
+        await put('tracks', updated);
+        if (currentTrack && currentTrack.id === t.id) {
+          currentTrack.artwork = updated.artwork;
+          updatePlayerUI();
+        }
+        await loadData();
+        toast('Song cover picture updated on this device');
+      }
+    } catch (error) {
+      toast('Could not update cover: ' + error.message);
+    }
+  };
+  picker.click();
+}
+
+async function removeTrackArtwork(t) {
+  if (!confirm('Remove this song cover picture?')) return;
+
+  try {
+    if (t.source === 'cloud') {
+      await cloudRequest('/api/tracks/' + encodeURIComponent(t.cloudId) + '/artwork', {
+        method: 'DELETE'
+      });
+    } else {
+      const updated = { ...t, artwork: null };
+      await put('tracks', updated);
+    }
+
+    if (currentTrack && currentTrack.id === t.id) {
+      currentTrack.artwork = null;
+      updatePlayerUI();
+    }
+    await loadData();
+    toast('Cover picture removed');
+  } catch (error) {
+    toast('Could not remove cover: ' + error.message);
+  }
+}
+
+
+// DELETE A TRACK FROM THE LOCAL OR CLOUD LIBRARY
+async function deleteTrackFromLibrary(t) {
+  const confirmed = confirm(
+    `Permanently delete "${t.title}" from your library?${
+      t.source === 'cloud' ? '\n\nThis will also delete the music file from cloud storage.' : ''
+    }`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    if (t.source === 'cloud') {
+      await cloudRequest(
+        '/api/tracks/' + encodeURIComponent(t.cloudId),
+        { method: 'DELETE' }
+      );
+    } else {
+      await del('tracks', t.id);
+    }
+
+    if (currentTrack?.id === t.id) {
+      audio.pause();
+      currentTrack = null;
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+        currentUrl = null;
+      }
+      audio.removeAttribute('src');
+      audio.load();
+      $('miniPlayer').classList.add('hidden');
+      $('playerOverlay').classList.add('hidden');
+    }
+
+    await loadData();
+    toast('Track deleted successfully');
+  } catch (error) {
+    toast('Could not delete track: ' + error.message);
+  }
+}
+
+
+// CLOUD LOGIN
+async function cloudLogin() {
+  const password = $('cloudPassword').value;
+
+  if (!password) {
+    toast('Enter your cloud password first');
+    return;
+  }
+
+  try {
+    $('cloudStatus').textContent = 'Signing in…';
+
+    await cloudRequest('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+
+    $('cloudPassword').value = '';
+    $('cloudStatus').textContent =
+      'Login successful. Checking your cloud library…';
+
+    await testCloud();
+    await refreshCloud();
+
+  } catch (e) {
+    $('cloudStatus').textContent = `Login failed: ${e.message}`;
+    toast(e.message);
+  }
+}
+
+async function cloudLogout() {
+  try {
+    await cloudRequest('/api/auth/logout', { method: 'POST' });
+
+    cloudTracks = [];
+    $('cloudStatus').textContent =
+      'You have been logged out of your cloud library.';
+    $('cloudTracks').innerHTML = '';
+
+    await loadData();
+    toast('Logged out');
+
+  } catch (e) {
+    $('cloudStatus').textContent = `Logout failed: ${e.message}`;
+    toast(e.message);
+  }
+}
+
+async function testCloud() {
+  try {
+    const r = await cloudRequest('/api/tracks');
     const data = await r.json();
 
     $('cloudStatus').textContent =
@@ -442,6 +863,7 @@ function togglePlay() {
     toast('Could not connect to cloud storage');
   }
 }
+
 
 // REFRESH CLOUD AND UPDATE MAIN LIBRARY
 async function refreshCloud() {
@@ -474,6 +896,7 @@ async function refreshCloud() {
     toast(e.message);
   }
 }
+
 
 // UPLOAD LOCAL MUSIC
 async function uploadAll() {
@@ -529,6 +952,7 @@ function extensionFor(mime) {
   })[mime] || 'audio';
 }
 
+
 // PLAY CLOUD MUSIC
 async function cloudPlay(id) {
   try {
@@ -538,7 +962,6 @@ async function cloudPlay(id) {
 
     const blob = await r.blob();
     const cloudId = String(id);
-
     const cloudTrack = cloudTracks.find(
       x => x.cloudId === cloudId
     );
@@ -550,6 +973,8 @@ async function cloudPlay(id) {
       artist: cloudTrack?.artist || 'PeppinaMusic Cloud',
       album: cloudTrack?.album || '',
       artwork: cloudTrack?.artwork || null,
+      liked: cloudTrack?.liked || false,
+      duration: cloudTrack?.duration || 0,
       blob,
       mime: blob.type,
       source: 'cloud'
@@ -562,6 +987,7 @@ async function cloudPlay(id) {
     toast(e.message);
   }
 }
+
 
 // SAVE CLOUD MUSIC FOR OFFLINE PLAYBACK
 async function cloudSave(id) {
@@ -576,13 +1002,29 @@ async function cloudSave(id) {
       t => t.cloudId === cloudId
     );
 
+    // Download the cover as well, so it remains available offline.
+    let artwork = null;
+    if (cloudTrack?.artwork) {
+      try {
+        const artworkResponse = await cloudRequest(cloudTrack.artwork);
+        const artworkBlob = await artworkResponse.blob();
+        artwork = await blobToDataUrl(artworkBlob);
+      } catch (artworkError) {
+        console.warn('Could not save cloud artwork for offline use:', artworkError);
+        // Keep the music download successful even if the cover cannot be fetched.
+        artwork = cloudTrack.artwork;
+      }
+    }
+
     await put('tracks', {
       id: uid(),
+      cloudId,
       title: cloudTrack?.title ||
         id.replace(/\.[^.]+$/, ''),
       artist: cloudTrack?.artist || 'Unknown artist',
       album: cloudTrack?.album || '',
-      artwork: cloudTrack?.artwork || null,
+      artwork,
+      duration: cloudTrack?.duration || 0,
       mime: blob.type || 'audio/mpeg',
       size: blob.size,
       blob,
@@ -598,6 +1040,7 @@ async function cloudSave(id) {
     toast(e.message);
   }
 }
+
 
 // EVENT BINDINGS
 function bind() {
@@ -803,6 +1246,7 @@ function bind() {
   };
 }
 
+
 // SAVE LIKED STATUS FOR CLOUD TRACKS
 async function toggleCloudLike(t) {
   await put('tracks', {
@@ -817,6 +1261,7 @@ async function toggleCloudLike(t) {
 
   await loadData();
 }
+
 
 // START APPLICATION
 (async () => {
