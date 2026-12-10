@@ -528,6 +528,7 @@ async function loadLyrics(track) {
   }
 }
 
+
 function updateActiveLyric() {
   if (!currentLyricsSynced || !currentLyrics.length || !currentTrack) {
     return;
@@ -557,11 +558,23 @@ function updateActiveLyric() {
   content.querySelector('.active')?.classList.remove('active');
   activeElement.classList.add('active');
 
-  activeElement.scrollIntoView({
-    behavior: 'smooth',
-    block: 'center'
+  // Scroll only inside the lyrics panel, not the whole player.
+  const linePosition =
+    activeElement.getBoundingClientRect().top -
+    content.getBoundingClientRect().top +
+    content.scrollTop;
+
+  const targetPosition =
+    linePosition -
+    (content.clientHeight / 2) +
+    (activeElement.offsetHeight / 2);
+
+  content.scrollTo({
+    top: Math.max(0, targetPosition),
+    behavior: 'smooth'
   });
 }
+
 
 // PLAY TRACK
 function playTrack(id, list = tracks) {
