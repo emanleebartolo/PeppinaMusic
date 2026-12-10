@@ -14,6 +14,7 @@ const lyricsCache = new Map();
 let currentUrl = null;
 let queue = [];
 let queueIndex = -1;
+let upNext = []; 
 let shuffle = false;
 let repeat = false;
 let cloudUrl = localStorage.getItem('pm-cloud-url') ||
@@ -647,17 +648,17 @@ function updateActiveLyric() {
 
 
 // PLAY TRACK
-function playTrack(id, list = tracks) {
+function playTrack(id, list = tracks, preserveQueue = false) {
   const t = list.find(x => x.id === id) ||
     tracks.find(x => x.id === id);
 
   if (!t) return;
 
   // Cloud tracks are downloaded temporarily for playback.
-  if (t.source === 'cloud' && !t.blob) {
-    cloudPlay(t.cloudId);
-    return;
-  }
+if (t.source === 'cloud' && !t.blob) {
+  cloudPlay(t.cloudId, preserveQueue);
+  return;
+}
 
   currentTrack = t;
 
@@ -674,8 +675,10 @@ function playTrack(id, list = tracks) {
     return;
   }
 
+if (!preserveQueue) {
   queue = list.map(x => x.id);
   queueIndex = queue.indexOf(t.id);
+}
 
   audio.play().catch(() => toast('Tap play to start audio'));
 
@@ -841,15 +844,94 @@ async function toggleLike() {
 }
 
 
+
 function nextTrack(direction = 1) {
+  // Play manually queued songs before continuing the normal list.
+  if (direction === 1 && upNext.length) {
+    const nextId = upNext.shift();
+
+    renderUpNext();
+   playTrack(nextId, tracks, true);
+    return;
+  }
+
   if (!queue.length) return;
 
   let idx;
 
-  if (shuffle) idx = Math.floor(Math.random() * queue.length);
-  else idx = (queueIndex + direction + queue.length) % queue.length;
+  if (shuffle) {
+    idx = Math.floor(Math.random() * queue.length);
+  } else {
+    idx = (queueIndex + direction + queue.length) % queue.length;
+  }
 
   playTrack(queue[idx], tracks);
+}
+
+
+function renderUpNext() {
+  const container = $('queueTracks');
+  if (!container) return;
+
+  if (!upNext.length) {
+    container.innerHTML = `
+      <div class="empty-state compact">
+        <div class="empty-icon">♫</div>
+        <div>
+          <strong>Your queue is empty</strong>
+          <p>Add songs to decide what plays next.</p>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = upNext.map((id, index) => {
+    const t = tracks.find(x => x.id === id);
+    if (!t) return '';
+
+    return `
+      <div class="queue-row">
+        <div class="queue-number">${index + 1}</div>
+        <div class="queue-song">
+          <strong>${esc(t.title)}</strong>
+          <span>${esc(t.artist || 'Unknown artist')}</span>
+        </div>
+        <button data-queue-action="up" data-queue-index="${index}" aria-label="Move up">↑</button>
+        <button data-queue-action="down" data-queue-index="${index}" aria-label="Move down">↓</button>
+        <button data-queue-action="remove" data-queue-index="${index}" aria-label="Remove">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+
+function addToUpNext(id) {
+  if (!tracks.some(t => t.id === id)) return;
+
+  if (id === currentTrack?.id || upNext.includes(id)) {
+    toast('Song is already playing or queued');
+    return;
+  }
+
+  upNext.push(id);
+  renderUpNext();
+  toast('Added to Up Next');
+}
+
+
+function moveQueueItem(index, direction) {
+  const newIndex = index + direction;
+
+  if (
+    newIndex < 0 ||
+    newIndex >= upNext.length
+  ) return;
+
+  [upNext[index], upNext[newIndex]] =
+    [upNext[newIndex], upNext[index]];
+
+  renderUpNext();
 }
 
 function openImport() {
@@ -1379,7 +1461,7 @@ function extensionFor(mime) {
 
 
 // PLAY CLOUD MUSIC
-async function cloudPlay(id) {
+async function cloudPlay(id, preserveQueue = false) {
   try {
     const r = await cloudRequest(
       '/api/media/' + encodeURIComponent(id)
@@ -1406,7 +1488,7 @@ async function cloudPlay(id) {
     };
 
     currentTrack = t;
-    playTrack(t.id, [t]);
+    playTrack(t.id, [t], preserveQueue);
 
   } catch (e) {
     toast(e.message);
@@ -1520,6 +1602,44 @@ $('miniNext').onclick = () => nextTrack(1);
 
   $('closePlayer').onclick = () =>
     $('playerOverlay').classList.add('hidden');
+  
+function showUpNext() {
+  $('queuePanel').classList.remove('hidden');
+  renderUpNext();
+}
+
+$('queueToggle').onclick = showUpNext;
+$('queueBtn').onclick = showUpNext;
+
+$('closeQueue').onclick = () => {
+  $('queuePanel').classList.add('hidden');
+};
+
+$('addQueueTracks').onclick = () => {
+  if (!tracks.length) {
+    toast('Your library is empty');
+    return;
+  }
+
+  const choice = prompt(
+    'Choose a song to add to Up Next:\n\n' +
+    tracks.map((t, i) =>
+      `${i + 1}. ${t.title} - ${t.artist || 'Unknown artist'}`
+    ).join('\n')
+  );
+
+  if (choice === null || !choice.trim()) return;
+
+  const index = Number(choice) - 1;
+
+  if (!Number.isInteger(index) || !tracks[index]) {
+    toast('Invalid song number');
+    return;
+  }
+
+  addToUpNext(tracks[index].id);
+};
+
 
     // OPEN FULL-SCREEN LYRICS
   $('lyricsPanel').onclick = () => {
@@ -1589,7 +1709,26 @@ $('miniNext').onclick = () => nextTrack(1);
     if (!repeat) nextTrack(1);
   };
 
+
+  
   document.body.addEventListener('click', e => {
+    const queueAction = e.target.closest('[data-queue-action]');
+
+if (queueAction) {
+  const index = Number(queueAction.dataset.queueIndex);
+  const action = queueAction.dataset.queueAction;
+
+  if (action === 'remove') {
+    upNext.splice(index, 1);
+    renderUpNext();
+  } else if (action === 'up') {
+    moveQueueItem(index, -1);
+  } else if (action === 'down') {
+    moveQueueItem(index, 1);
+  }
+
+  return;
+}
     const play = e.target.closest('[data-play]');
 
     if (play) {
