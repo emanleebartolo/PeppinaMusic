@@ -1235,6 +1235,31 @@ $('miniNext').onclick = () => nextTrack(1);
   $('closePlayer').onclick = () =>
     $('playerOverlay').classList.add('hidden');
 
+    // OPEN FULL-SCREEN LYRICS
+  $('lyricsPanel').onclick = () => {
+    if (!currentTrack) return;
+
+    $('fullscreenLyricsTitle').textContent =
+      currentTrack.title || 'Song title';
+
+    $('fullscreenLyricsArtist').textContent =
+      currentTrack.artist || 'Unknown artist';
+
+    $('lyricsFullscreen').classList.remove('hidden');
+
+    // Refresh the active line and its position.
+    $('fullscreenLyricsContent')
+      .querySelector('.active')
+      ?.classList.remove('active');
+
+    updateActiveLyric();
+  };
+
+  // CLOSE FULL-SCREEN LYRICS
+  $('closeLyricsFullscreen').onclick = () => {
+    $('lyricsFullscreen').classList.add('hidden');
+  };
+
   $('nextBtn').onclick = () => nextTrack(1);
 
   $('previousBtn').onclick = () => {
