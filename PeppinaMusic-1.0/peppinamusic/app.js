@@ -164,11 +164,29 @@ async function cloudRequest(path, opts = {}) {
 async function fetchCloudTracks() {
   try {
     const r = await cloudRequest('/api/tracks');
-    const data = await r.json();
+    
+const data = await r.json();
 
-    const savedCloudTracks = localTracks.filter(t =>
-      t.source === 'cloud-saved'
-    );
+let favoriteIds = new Set();
+let cloudFavoritesLoaded = false;
+
+try {
+  const favoritesResponse = await cloudRequest('/api/favorites');
+  const favoritesData = await favoritesResponse.json();
+
+  favoriteIds = new Set(
+    (favoritesData.favorites || []).map(String)
+  );
+
+  cloudFavoritesLoaded = true;
+} catch (error) {
+  console.warn('Could not load cloud favourites:', error);
+}
+
+const savedCloudTracks = localTracks.filter(t =>
+  t.source === 'cloud-saved'
+);
+
 
     cloudTracks = (data.tracks || []).map(t => {
       const cloudId = String(t.id);
@@ -186,7 +204,9 @@ async function fetchCloudTracks() {
         duration: Number(t.duration) || 0,
         artwork: t.artworkUrl || (t.artwork_key ? '/api/artwork/' + encodeURIComponent(t.artwork_key) : null) || t.artwork || null,
         source: 'cloud',
-        liked: saved ? !!saved.liked : false,
+       liked: cloudFavoritesLoaded
+  ? favoriteIds.has(cloudId)
+  : saved ? !!saved.liked : false,
         addedAt: saved?.addedAt ||
           (t.date_added ? new Date(t.date_added).getTime() : 0)
       };
