@@ -1085,6 +1085,15 @@ function bind() {
   };
 
   $('miniPlay').onclick = togglePlay;
+  $('miniPrevious').onclick = () => {
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+  } else {
+    nextTrack(-1);
+  }
+};
+
+$('miniNext').onclick = () => nextTrack(1);
   $('bigPlay').onclick = togglePlay;
   $('miniLike').onclick = $('playerLike').onclick = toggleLike;
 
