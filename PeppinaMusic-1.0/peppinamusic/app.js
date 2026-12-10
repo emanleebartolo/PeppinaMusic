@@ -100,26 +100,57 @@ function trackRow(t, i) {
   </div>`;
 }
 
+
 // CLOUD REQUESTS
+// Includes server diagnostics in errors so API routing problems are visible.
 async function cloudRequest(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts,
-    credentials: 'include'
-  });
+  let res;
+
+  try {
+    res = await fetch(path, {
+      ...opts,
+      credentials: 'include'
+    });
+  } catch (error) {
+    throw new Error(
+      `Network request failed for ${path}: ${error.message || 'Check your connection.'}`
+    );
+  }
 
   if (!res.ok) {
     let message = '';
+    let diagnostic = '';
+
     try {
       const data = await res.clone().json();
       message = data.error || '';
+
+      const details = [];
+      if (data.receivedPath) {
+        details.push(`Worker received path: ${data.receivedPath}`);
+      }
+      if (data.receivedMethod) {
+        details.push(`Worker received method: ${data.receivedMethod}`);
+      }
+      if (data.details) {
+        details.push(`Server details: ${data.details}`);
+      }
+      if (details.length) {
+        diagnostic = '\n' + details.join('\n');
+      }
     } catch {
-      message = (await res.text()).slice(0, 180);
+      message = (await res.text()).slice(0, 500);
     }
-    throw new Error(message || `Cloud error ${res.status}`);
+
+    const status = `${res.status}${res.statusText ? ' ' + res.statusText : ''}`;
+    throw new Error(
+      `${message || 'Cloud request failed'} (HTTP ${status})${diagnostic}`
+    );
   }
 
   return res;
 }
+
 
 // LOAD CLOUD TRACKS
 async function fetchCloudTracks() {
