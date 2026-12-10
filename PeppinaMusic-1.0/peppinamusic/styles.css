@@ -1476,3 +1476,106 @@ button {
     margin-top: 12px;
   }
 }
+
+
+/* =========================================
+   PEPPINAMUSIC — FULL-SCREEN LYRICS
+========================================= */
+
+.lyrics-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  padding:
+    calc(24px + env(safe-area-inset-top))
+    24px
+    calc(24px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 50% 35%,
+      rgba(160, 20, 48, .38),
+      transparent 55%
+    ),
+    linear-gradient(145deg, #211116, #111113 70%);
+}
+
+.lyrics-fullscreen.hidden {
+  display: none !important;
+}
+
+.lyrics-fullscreen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  color: #b7aeb2;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+#closeLyricsFullscreen {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.06);
+  color: white;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.lyrics-fullscreen-song {
+  text-align: center;
+  padding: 28px 0 18px;
+}
+
+.lyrics-fullscreen-song h2 {
+  color: white;
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+
+.lyrics-fullscreen-song p {
+  color: #aaa1a6;
+  margin-top: 7px;
+  font-size: 14px;
+}
+
+.lyrics-fullscreen-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  text-align: center;
+  padding: 35px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #e51d3f transparent;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.lyrics-fullscreen-content p {
+  margin: 28px 0;
+  color: #77747b;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  transition: color .25s, transform .25s;
+}
+
+.lyrics-fullscreen-content p.active {
+  color: #ff526d;
+  font-size: 25px;
+  transform: scale(1.02);
+}
+
+.lyrics-panel {
+  cursor: pointer;
+}
