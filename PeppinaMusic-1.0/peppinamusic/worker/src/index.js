@@ -310,7 +310,7 @@ export default {
         return json({ tracks }, 200, request);
       }
 
-      // UPLOAD MUSIC
+          // UPLOAD MUSIC
       if (path === "/api/upload" && method === "POST") {
         const form = await request.formData();
         const file = form.get("file");
@@ -505,7 +505,8 @@ export default {
         });
       }
 
-      // STREAM MUSIC
+
+          // STREAM MUSIC
       const mediaMatch = path.match(/^\/api\/media\/(.+)$/);
 
       if (mediaMatch && method === "GET") {
@@ -539,7 +540,12 @@ export default {
         return json({ ok: true }, 200, request);
       }
 
-      return json({ error: "Not found" }, 404, request);
+      // TEMPORARY DIAGNOSTIC RESPONSE
+      return json({
+        error: "Not found",
+        receivedPath: path,
+        receivedMethod: method
+      }, 404, request);
 
     } catch (error) {
       console.error("PeppinaMusic API error:", error);
