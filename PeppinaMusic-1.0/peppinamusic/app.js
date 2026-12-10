@@ -23,6 +23,83 @@ let cloudUrl = localStorage.getItem('pm-cloud-url') ||
 const $ = id => document.getElementById(id);
 const audio = $('audio');
 
+// =========================================
+// LISTENING STATISTICS TRACKER
+// =========================================
+
+let listeningSession = null;
+
+function startListeningSession() {
+  if (!currentTrack || listeningSession) return;
+
+  const track = currentTrack;
+
+  // Use the cloud ID for cloud songs.
+  // Local songs with matching metadata share one statistics identity.
+  const trackId = track.source === 'cloud'
+    ? 'cloud-' + track.cloudId
+    : 'local-' + [
+        track.title,
+        track.artist || 'Unknown artist',
+        track.album || ''
+      ].map(value => String(value).trim().toLowerCase()).join('|');
+
+  listeningSession = {
+    id: uid(),
+    trackId,
+    title: track.title || 'Unknown title',
+    artist: track.artist || 'Unknown artist',
+    album: track.album || '',
+    source: track.source === 'cloud' ? 'cloud' : 'local',
+    playedAt: Date.now(),
+    secondsListened: 0,
+    lastTickAt: Date.now()
+  };
+}
+
+function updateListeningTime() {
+  if (!listeningSession || audio.paused) return;
+
+  const now = Date.now();
+  const elapsed = (now - listeningSession.lastTickAt) / 1000;
+
+  // Avoid counting large gaps caused by background browser throttling.
+  if (elapsed > 0 && elapsed <= 2) {
+    listeningSession.secondsListened += elapsed;
+  }
+
+  listeningSession.lastTickAt = now;
+}
+
+async function finishListeningSession() {
+  if (!listeningSession) return;
+
+  const session = listeningSession;
+  listeningSession = null;
+
+  try {
+    await cloudRequest('/api/stats', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        id: session.id,
+        trackId: session.trackId,
+        title: session.title,
+        artist: session.artist,
+        album: session.album,
+        source: session.source,
+        playedAt: session.playedAt,
+        secondsListened: Math.floor(session.secondsListened)
+      })
+    });
+  } catch (error) {
+    console.warn('Could not save listening statistics:', error);
+  }
+}
+
+
 const openDB = () => new Promise((resolve, reject) => {
   const req = indexedDB.open(DB_NAME, DB_VERSION);
 
@@ -653,6 +730,7 @@ function playTrack(id, list = tracks, preserveQueue = false) {
     tracks.find(x => x.id === id);
 
   if (!t) return;
+    finishListeningSession();
 
   // Cloud tracks are downloaded temporarily for playback.
 if (t.source === 'cloud' && !t.blob) {
@@ -1692,6 +1770,9 @@ $('addQueueTracks').onclick = () => {
   };
 
   audio.ontimeupdate = () => {
+      updateListeningTime();
+
+    
     if (audio.duration) {
       $('seek').value = audio.currentTime / audio.duration * 1000;
       $('currentTime').textContent = fmt(audio.currentTime);
@@ -1703,11 +1784,23 @@ $('addQueueTracks').onclick = () => {
   updateActiveLyric();
   };
 
-  audio.onplay = updatePlayerUI;
-  audio.onpause = updatePlayerUI;
-  audio.onended = () => {
-    if (!repeat) nextTrack(1);
-  };
+audio.onplay = () => {
+  startListeningSession();
+  updatePlayerUI();
+};
+
+audio.onpause = () => {
+  updateListeningTime();
+  finishListeningSession();
+  updatePlayerUI();
+};
+
+audio.onended = () => {
+  updateListeningTime();
+  finishListeningSession();
+
+  if (!repeat) nextTrack(1);
+};
 
 
   
