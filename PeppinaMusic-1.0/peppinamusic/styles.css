@@ -1773,3 +1773,72 @@ button {
     grid-row: 7;
   }
 }
+
+
+/* UP NEXT — MORE SPACING AND BETTER READABILITY */
+
+.queue-panel {
+  padding: 22px;
+}
+
+.queue-header {
+  margin-bottom: 22px;
+}
+
+.queue-header h3 {
+  font-size: 24px;
+  margin-top: 5px;
+}
+
+.queue-tracks {
+  gap: 12px;
+  max-height: 320px;
+}
+
+.queue-row {
+  gap: 12px;
+  padding: 13px;
+  min-height: 66px;
+  border-radius: 13px;
+}
+
+.queue-number {
+  width: 26px;
+  font-size: 13px;
+}
+
+.queue-song {
+  padding: 3px 0;
+}
+
+.queue-song strong {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.queue-song span {
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.queue-row button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+#addQueueTracks {
+  min-height: 42px;
+  margin-top: 18px;
+}
+
+@media (min-width: 900px) {
+  .queue-panel {
+    padding: 20px;
+  }
+
+  .queue-tracks {
+    max-height: 180px;
+  }
+}
