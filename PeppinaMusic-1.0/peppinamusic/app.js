@@ -1107,9 +1107,7 @@ async function openPlaylist(id) {
     </button>
   </div>
 </div>
-$('backPlaylists').onclick = () => render();
-$('changePlaylistArtwork').onclick = () =>
-  changePlaylistArtwork(p);
+
 
       <div class="track-list">
         ${items.length
@@ -1122,6 +1120,8 @@ $('changePlaylistArtwork').onclick = () =>
     </div>`;
 
   $('backPlaylists').onclick = () => render();
+  $('changePlaylistArtwork').onclick = () =>
+  changePlaylistArtwork(p);
 
   $('addToPlaylist').onclick = async () => {
     const available = tracks.filter(
@@ -1246,9 +1246,60 @@ async function editTrackDetails(t) {
 }
 
 
-// SONG COVER ARTWORK
+
+ // SONG COVER ARTWORK
 function imageFileToSquareJpeg(file) {
-  
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please choose an image file.'));
+      return;
+    }
+
+    if (file.size > 12 * 1024 * 1024) {
+      reject(new Error('Please choose an image smaller than 12 MB.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const size = 600;
+        canvas.width = size;
+        canvas.height = size;
+
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - side) / 2;
+        const sy = (img.naturalHeight - side) / 2;
+
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+        canvas.toBlob(blob => {
+          URL.revokeObjectURL(objectUrl);
+
+          if (blob) resolve(blob);
+          else reject(new Error('Could not prepare this image.'));
+        }, 'image/jpeg', 0.88);
+
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        reject(error);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('This image could not be opened.'));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+// CHANGE PLAYLIST COVER
 async function changePlaylistArtwork(playlist) {
   const picker = document.createElement('input');
   picker.type = 'file';
@@ -1263,13 +1314,10 @@ async function changePlaylistArtwork(playlist) {
 
       const imageBlob = await imageFileToSquareJpeg(file);
       const form = new FormData();
-
       form.append('file', imageBlob, 'playlist-cover.jpg');
 
       await cloudRequest(
-        '/api/playlists/' +
-        encodeURIComponent(playlist.id) +
-        '/artwork',
+        '/api/playlists/' + encodeURIComponent(playlist.id) + '/artwork',
         {
           method: 'POST',
           body: form
@@ -1278,57 +1326,14 @@ async function changePlaylistArtwork(playlist) {
 
       await loadData();
       openPlaylist(playlist.id);
-
       toast('Playlist picture updated!');
+
     } catch (error) {
       toast('Could not update playlist picture: ' + error.message);
     }
   };
 
   picker.click();
-}
-
-  return new Promise((resolve, reject) => {
-    if (!file || !file.type.startsWith('image/')) {
-      reject(new Error('Please choose an image file.'));
-      return;
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      reject(new Error('Please choose an image smaller than 12 MB.'));
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        const size = 600;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        const side = Math.min(img.naturalWidth, img.naturalHeight);
-        const sx = (img.naturalWidth - side) / 2;
-        const sy = (img.naturalHeight - side) / 2;
-
-
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-        canvas.toBlob(blob => {
-          URL.revokeObjectURL(objectUrl);
-          if (blob) resolve(blob);
-          else reject(new Error('Could not prepare this image.'));
-        }, 'image/jpeg', 0.88);
-      } catch (error) {
-        URL.revokeObjectURL(objectUrl);
-        reject(error);
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('This image could not be opened.'));
-    };
-    img.src = objectUrl;
-  });
 }
 
 function blobToDataUrl(blob) {
