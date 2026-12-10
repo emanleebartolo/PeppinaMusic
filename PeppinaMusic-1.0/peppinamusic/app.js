@@ -425,7 +425,109 @@ function renderLyrics(result) {
   $('fullscreenLyricsContent').scrollTop = 0;
 }
 
+async function loadLyrics(track) {
+  const requestId = ++lyricsRequestId;
 
+  currentLyrics = [];
+  currentLyricsSynced = false;
+
+  showLyricsMessage('SEARCHING...', 'Searching for lyrics...');
+
+  if (!track.title || !track.artist ||
+      track.artist === 'Unknown artist') {
+    showLyricsMessage('NOT AVAILABLE', 'Song or artist information is missing.');
+    return;
+  }
+
+  const cacheKey = [
+    track.title,
+    track.artist,
+    track.album || ''
+  ].join('|').toLowerCase();
+
+  if (lyricsCache.has(cacheKey)) {
+    renderLyrics(lyricsCache.get(cacheKey));
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      track_name: track.title,
+      artist_name: track.artist
+    });
+
+    if (track.album) {
+      params.set('album_name', track.album);
+    }
+
+    const duration = Number(audio.duration) ||
+      Number(track.duration);
+
+    if (Number.isFinite(duration) && duration > 0) {
+      params.set('duration', String(Math.round(duration)));
+    }
+
+    const response = await fetch(
+      `https://lrclib.net/api/get?${params.toString()}`,
+      {
+        headers: {
+          'X-User-Agent': 'PeppinaMusic/1.0'
+        }
+      }
+    );
+
+    if (requestId !== lyricsRequestId) return;
+
+    if (response.status === 404) {
+      showLyricsMessage('NOT FOUND', 'No lyrics found for this song.');
+      return;
+    }
+
+    if (response.status === 429) {
+      showLyricsMessage('PLEASE WAIT', 'Lyrics service is temporarily busy.');
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error('Lyrics request failed');
+    }
+
+    const data = await response.json();
+
+    let result;
+
+    const syncedLines = parseLrcLyrics(data.syncedLyrics || '');
+
+    if (syncedLines.length) {
+      result = {
+        lines: syncedLines,
+        synced: true
+      };
+    } else if (data.plainLyrics) {
+      result = {
+        lines: data.plainLyrics
+          .split(/\r?\n/)
+          .filter(line => line.trim())
+          .map(line => ({ text: line, time: null })),
+        synced: false
+      };
+    } else {
+      showLyricsMessage('NOT AVAILABLE', 'No lyrics available.');
+      return;
+    }
+
+    if (requestId !== lyricsRequestId) return;
+
+    lyricsCache.set(cacheKey, result);
+    renderLyrics(result);
+
+  } catch (error) {
+    if (requestId !== lyricsRequestId) return;
+
+    console.error('Lyrics error:', error);
+    showLyricsMessage('ERROR', 'Could not load lyrics. Please try again.');
+  }
+}
 
 function updateActiveLyric() {
   if (!currentLyricsSynced || !currentLyrics.length || !currentTrack) {
