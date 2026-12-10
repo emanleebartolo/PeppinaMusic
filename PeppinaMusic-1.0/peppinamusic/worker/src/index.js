@@ -428,6 +428,112 @@ export default {
       }
 
 
+      // =========================================
+      // LISTENING STATISTICS
+      // =========================================
+
+      // GET LISTENING STATISTICS
+      if (path === "/api/stats" && method === "GET") {
+        const totals = await env.DB.prepare(`
+          SELECT
+            COUNT(*) AS total_plays,
+            COALESCE(SUM(seconds_listened), 0) AS total_seconds
+          FROM listening_history
+        `).first();
+
+        const recent = await env.DB.prepare(`
+          SELECT *
+          FROM listening_history
+          ORDER BY played_at DESC
+          LIMIT 20
+        `).all();
+
+        const topTracks = await env.DB.prepare(`
+          SELECT
+            track_id,
+            title,
+            artist,
+            COUNT(*) AS play_count,
+            SUM(seconds_listened) AS total_seconds
+          FROM listening_history
+          GROUP BY track_id, title, artist
+          ORDER BY play_count DESC, total_seconds DESC
+          LIMIT 10
+        `).all();
+
+        const topArtists = await env.DB.prepare(`
+          SELECT
+            artist,
+            COUNT(*) AS play_count,
+            SUM(seconds_listened) AS total_seconds
+          FROM listening_history
+          GROUP BY artist
+          ORDER BY play_count DESC, total_seconds DESC
+          LIMIT 10
+        `).all();
+
+        return json({
+          totalPlays: totals.total_plays,
+          totalSeconds: totals.total_seconds,
+          recent: recent.results,
+          topTracks: topTracks.results,
+          topArtists: topArtists.results
+        }, 200, request);
+      }
+
+      // SAVE A LISTENING SESSION
+      if (path === "/api/stats" && method === "POST") {
+        const body = await request.json();
+
+        const id = String(body.id || "");
+        const trackId = String(body.trackId || "");
+        const title = String(body.title || "").slice(0, 250);
+        const artist = String(body.artist || "Unknown artist").slice(0, 250);
+        const album = String(body.album || "").slice(0, 250);
+        const source = body.source === "cloud" ? "cloud" : "local";
+        const playedAt = Number(body.playedAt);
+        const secondsListened = Math.floor(Number(body.secondsListened));
+
+        if (
+          !id ||
+          !trackId ||
+          !title ||
+          !Number.isFinite(playedAt) ||
+          !Number.isFinite(secondsListened) ||
+          secondsListened < 0 ||
+          secondsListened > 86400
+        ) {
+          return json({
+            error: "Invalid listening record"
+          }, 400, request);
+        }
+
+        await env.DB.prepare(`
+          INSERT INTO listening_history (
+            id,
+            track_id,
+            title,
+            artist,
+            album,
+            source,
+            played_at,
+            seconds_listened
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          id,
+          trackId,
+          title,
+          artist,
+          album,
+          source,
+          Math.floor(playedAt),
+          secondsListened
+        ).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
       // GET MUSIC LIBRARY
       if (path === "/api/tracks" && method === "GET") {
         const result = await env.DB.prepare(`
