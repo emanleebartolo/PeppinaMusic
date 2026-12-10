@@ -356,11 +356,17 @@ async function importFiles(files) {
   toast(`${added} ${added === 1 ? 'track' : 'tracks'} added to your library`);
 }
 
+
 function showLyricsMessage(status, message) {
   $('lyricsStatus').textContent = status;
-  $('lyricsContent').innerHTML =
+
+  const placeholder =
     `<p class="lyrics-placeholder">${esc(message)}</p>`;
+
+  $('lyricsContent').innerHTML = placeholder;
+  $('fullscreenLyricsContent').innerHTML = placeholder;
 }
+
 
 function parseLrcLyrics(lrc) {
   const lines = [];
@@ -392,6 +398,7 @@ function parseLrcLyrics(lrc) {
   return lines.sort((a, b) => a.time - b.time);
 }
 
+
 function renderLyrics(result) {
   currentLyrics = result.lines;
   currentLyricsSynced = result.synced;
@@ -405,127 +412,17 @@ function renderLyrics(result) {
     ? 'SYNCED LYRICS'
     : 'PLAIN LYRICS';
 
-  $('lyricsContent').innerHTML = currentLyrics
+  const lyricsHTML = currentLyrics
     .map((line, index) =>
       `<p data-lyric-index="${index}">${esc(line.text)}</p>`
     )
     .join('');
 
+  $('lyricsContent').innerHTML = lyricsHTML;
+  $('fullscreenLyricsContent').innerHTML = lyricsHTML;
+
   $('lyricsContent').scrollTop = 0;
-}
-
-async function loadLyrics(track) {
-  const requestId = ++lyricsRequestId;
-
-  currentLyrics = [];
-  currentLyricsSynced = false;
-
-  const title = (track.title || '').trim();
-  const artist = (track.artist || '').trim();
-
-  showLyricsMessage('SEARCHING', 'Searching for lyrics...');
-
-  if (!title || !artist || artist.toLowerCase() === 'unknown artist') {
-    showLyricsMessage(
-      'UNAVAILABLE',
-      'Add the song title and artist to find lyrics.'
-    );
-    return;
-  }
-
-  const cacheKey = [
-    title,
-    artist,
-    track.album || ''
-  ].join('|').toLowerCase();
-
-  if (lyricsCache.has(cacheKey)) {
-    renderLyrics(lyricsCache.get(cacheKey));
-    return;
-  }
-
-  try {
-    const params = new URLSearchParams({
-      track_name: title,
-      artist_name: artist
-    });
-
-    if (track.album) {
-      params.set('album_name', track.album);
-    }
-
-    const duration = Number(audio.duration);
-
-    if (Number.isFinite(duration) && duration >= 1 && duration <= 3600) {
-      params.set('duration', String(Math.round(duration)));
-    }
-
-    const response = await fetch(
-      'https://lrclib.net/api/get?' + params.toString(),
-      {
-        headers: {
-          'X-User-Agent': 'PeppinaMusic/1.0 (https://peppinamusic.pages.dev)'
-        }
-      }
-    );
-
-    if (requestId !== lyricsRequestId) return;
-
-    if (response.status === 404) {
-      showLyricsMessage('NOT FOUND', 'No lyrics found for this song.');
-      return;
-    }
-
-    if (response.status === 429) {
-      showLyricsMessage(
-        'TRY AGAIN LATER',
-        'The lyrics service is busy. Please try again later.'
-      );
-      return;
-    }
-
-    if (!response.ok) {
-      throw new Error('Lyrics service error');
-    }
-
-    const data = await response.json();
-
-    if (requestId !== lyricsRequestId) return;
-
-    if (data.instrumental) {
-      showLyricsMessage('INSTRUMENTAL', 'This track has no lyrics.');
-      return;
-    }
-
-    const synced = parseLrcLyrics(data.syncedLyrics || '');
-
-    const plain = (data.plainLyrics || '')
-      .split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(Boolean)
-      .map(text => ({ time: null, text }));
-
-    const result = {
-      lines: synced.length ? synced : plain,
-      synced: synced.length > 0
-    };
-
-    if (!result.lines.length) {
-      showLyricsMessage('NOT AVAILABLE', 'No lyrics available.');
-      return;
-    }
-
-    lyricsCache.set(cacheKey, result);
-    renderLyrics(result);
-
-  } catch (error) {
-    if (requestId !== lyricsRequestId) return;
-
-    showLyricsMessage(
-      'UNAVAILABLE',
-      'Could not load lyrics. Check your internet connection.'
-    );
-  }
+  $('fullscreenLyricsContent').scrollTop = 0;
 }
 
 
