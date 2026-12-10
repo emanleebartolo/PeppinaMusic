@@ -841,3 +841,59 @@ button {
     margin-top: 20px;
   }
 }
+
+
+/* FINAL DESKTOP PLAYER ALIGNMENT */
+@media (min-width: 900px) {
+  .player-overlay {
+    display: grid;
+    grid-template-columns: minmax(320px, .9fr) minmax(400px, 1.1fr);
+    grid-template-rows: 55px minmax(0, 1fr) auto auto 55px;
+    column-gap: clamp(45px, 7vw, 110px);
+    row-gap: 12px;
+    align-items: center;
+    padding: 35px clamp(65px, 12vw, 190px);
+  }
+
+  .player-top {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .player-art-wrap {
+    grid-column: 1;
+    grid-row: 2 / 5;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .player-art {
+    width: min(38vw, 460px);
+  }
+
+  .player-track-info {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    margin: 0;
+  }
+
+  .seek-area {
+    grid-column: 2;
+    grid-row: 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  .player-controls {
+    grid-column: 2;
+    grid-row: 4;
+    width: 100%;
+    margin: 12px 0;
+  }
+
+  .player-bottom {
+    grid-column: 1 / -1;
+    grid-row: 5;
+  }
+}
