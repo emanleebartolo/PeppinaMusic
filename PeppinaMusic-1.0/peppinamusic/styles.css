@@ -1279,3 +1279,36 @@ button {
     grid-row: 6;
   }
 }
+
+/* PREMIUM PREVIOUS / NEXT BUTTONS */
+
+.player-controls .control-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #ff526d;
+  background: rgba(229, 29, 63, 0.08);
+  border: 1px solid rgba(229, 29, 63, 0.22);
+  transition: all .2s ease;
+}
+
+.player-controls .control-btn svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.player-controls .control-btn:hover {
+  background: rgba(229, 29, 63, 0.2);
+  border-color: #ff526d;
+  transform: scale(1.08);
+}
+
+.player-controls .control-btn:active {
+  transform: scale(.94);
+}
