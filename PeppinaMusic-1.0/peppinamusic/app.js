@@ -307,16 +307,7 @@ async function loadData() {
     t => t.source !== 'cloud-saved'
   );
 
-  const savedCloudIds = new Set(
-    localTracks.filter(t => t.source === 'cloud-saved')
-      .map(t => t.cloudId)
-  );
-
-  const availableCloudTracks = cloudTracks.filter(
-    t => !savedCloudIds.has(t.cloudId)
-  );
-
-  tracks = [...localMusic, ...availableCloudTracks];
+  tracks = [...localMusic, ...cloudTracks];
 
   tracks.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
 
