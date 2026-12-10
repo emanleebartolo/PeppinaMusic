@@ -346,14 +346,20 @@ function render() {
   $('playlistGrid').innerHTML = playlists.length
     ? playlists.map((p, i) => `
       <button class="playlist-card-item" data-open-playlist="${esc(p.id)}">
-        <div class="playlist-art" style="background:${
-          [
-            'linear-gradient(145deg,#526b3e,#1d2b22)',
-            'linear-gradient(145deg,#76546c,#34283c)',
-            'linear-gradient(145deg,#9a714c,#3e3028)',
-            'linear-gradient(145deg,#416b80,#243343)'
-          ][i % 4]
-        }">♫</div>
+        
+<div class="playlist-art" style="background:${
+  [
+    'linear-gradient(145deg,#526b3e,#1d2b22)',
+    'linear-gradient(145deg,#76546c,#34283c)',
+    'linear-gradient(145deg,#9a714c,#3e3028)',
+    'linear-gradient(145deg,#416b80,#243343)'
+  ][i % 4]
+}">
+  ${p.artworkUrl
+    ? `<img src="${esc(p.artworkUrl)}" alt="Playlist cover">`
+    : '♫'}
+</div>
+
         <strong>${esc(p.name)}</strong>
         <small>${p.trackIds.length} tracks</small>
       </button>`).join('')
@@ -424,11 +430,12 @@ async function loadCloudPlaylists() {
 
     // Use cloud playlists as the shared version on every device.
     playlists = remotePlaylists.map(p => ({
-      id: String(p.id),
-      name: p.name,
-      trackIds: p.trackIds || [],
-      createdAt: Number(p.created_at || p.createdAt) || Date.now()
-    }));
+  id: String(p.id),
+  name: p.name,
+  trackIds: p.trackIds || [],
+  artworkUrl: p.artworkUrl || null,
+  createdAt: Number(p.created_at || p.createdAt) || Date.now()
+}));
 
     // Keep a local copy for offline access.
     for (const p of playlists) {
@@ -1083,9 +1090,27 @@ async function openPlaylist(id) {
         <button class="text-btn" id="backPlaylists">← All playlists</button>
         <button class="text-btn" id="addToPlaylist">+ Add songs</button>
       </div>
-      <h2 style="font:700 25px 'Space Grotesk';margin:8px 0 15px">
-        ${esc(p.name)}
-      </h2>
+      
+<div style="display:flex;align-items:center;gap:16px;margin:15px 0">
+  <div class="playlist-art" style="width:110px;flex-shrink:0;margin:0">
+    ${p.artworkUrl
+      ? `<img src="${esc(p.artworkUrl)}" alt="Playlist cover">`
+      : '♫'}
+  </div>
+
+  <div>
+    <h2 style="font:700 25px 'Space Grotesk';margin:0 0 10px">
+      ${esc(p.name)}
+    </h2>
+    <button class="text-btn" id="changePlaylistArtwork">
+      Change picture
+    </button>
+  </div>
+</div>
+$('backPlaylists').onclick = () => render();
+$('changePlaylistArtwork').onclick = () =>
+  changePlaylistArtwork(p);
+
       <div class="track-list">
         ${items.length
           ? items.map(trackRow).join('')
@@ -1223,6 +1248,46 @@ async function editTrackDetails(t) {
 
 // SONG COVER ARTWORK
 function imageFileToSquareJpeg(file) {
+  
+async function changePlaylistArtwork(playlist) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+
+  picker.onchange = async () => {
+    const file = picker.files && picker.files[0];
+    if (!file) return;
+
+    try {
+      toast('Preparing playlist picture…');
+
+      const imageBlob = await imageFileToSquareJpeg(file);
+      const form = new FormData();
+
+      form.append('file', imageBlob, 'playlist-cover.jpg');
+
+      await cloudRequest(
+        '/api/playlists/' +
+        encodeURIComponent(playlist.id) +
+        '/artwork',
+        {
+          method: 'POST',
+          body: form
+        }
+      );
+
+      await loadData();
+      openPlaylist(playlist.id);
+
+      toast('Playlist picture updated!');
+    } catch (error) {
+      toast('Could not update playlist picture: ' + error.message);
+    }
+  };
+
+  picker.click();
+}
+
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
       reject(new Error('Please choose an image file.'));
