@@ -755,35 +755,50 @@ function togglePlay() {
   updatePlayerUI();
 }
 
+
 async function toggleLike() {
   if (!currentTrack) return;
 
-  currentTrack.liked = !currentTrack.liked;
+  const previousLiked = currentTrack.liked;
+  const newLiked = !previousLiked;
 
-  if (currentTrack.source === 'cloud') {
-    // Save the cloud song's like status locally.
-    const saved = localTracks.find(
-      t => t.source === 'cloud-saved' &&
-        t.cloudId === currentTrack.cloudId
-    );
+  try {
+    if (currentTrack.source === 'cloud') {
+      const cloudId = currentTrack.cloudId;
 
-    await put('tracks', {
-      ...(saved || {}),
-      id: 'cloud-saved-' + currentTrack.cloudId,
-      cloudId: currentTrack.cloudId,
-      title: currentTrack.title,
-      artist: currentTrack.artist,
-      liked: currentTrack.liked,
-      source: 'cloud-saved',
-      addedAt: Date.now()
-    });
-  } else {
-    await put('tracks', currentTrack);
+      if (newLiked) {
+        await cloudRequest('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trackId: cloudId })
+        });
+      } else {
+        await cloudRequest(
+          '/api/favorites/' + encodeURIComponent(cloudId),
+          { method: 'DELETE' }
+        );
+      }
+
+      currentTrack.liked = newLiked;
+      await loadData();
+      toast(newLiked ? 'Added to favourites' : 'Removed from favourites');
+
+    } else {
+      currentTrack.liked = newLiked;
+      await put('tracks', currentTrack);
+      await loadData();
+      toast(newLiked ? 'Added to favourites' : 'Removed from favourites');
+    }
+
+    updatePlayerUI();
+
+  } catch (error) {
+    currentTrack.liked = previousLiked;
+    updatePlayerUI();
+    toast('Could not update favourite: ' + error.message);
   }
-
-  await loadData();
-  updatePlayerUI();
 }
+
 
 function nextTrack(direction = 1) {
   if (!queue.length) return;
