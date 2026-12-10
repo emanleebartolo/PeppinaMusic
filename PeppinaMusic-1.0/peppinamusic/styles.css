@@ -1868,3 +1868,25 @@ button {
   transform: scale(.94);
 }
 
+
+/* CUSTOM PLAYLIST COVER IMAGES */
+
+.playlist-art {
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+}
+
+.playlist-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.playlist-card-item .playlist-art {
+  aspect-ratio: 1 / 1;
+}
