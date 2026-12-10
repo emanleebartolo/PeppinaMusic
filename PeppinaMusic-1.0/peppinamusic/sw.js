@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'peppinamusic-v3';
+const CACHE_NAME = 'peppinamusic-v4';
 
 const ASSETS = [
   './',
