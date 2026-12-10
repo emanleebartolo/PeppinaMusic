@@ -296,13 +296,15 @@
 
     <!-- FULL PLAYER -->
     <div class="player-overlay hidden" id="playerOverlay">
-      <div class="player-top">
-        <button class="icon-btn" id="closePlayer" aria-label="Close player">
-          <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <span>NOW PLAYING</span>
-        <button class="icon-btn" id="playerMore" aria-label="More options">•••</button>
-      </div>
+      
+<div class="player-top">
+  <button class="icon-btn" id="closePlayer" aria-label="Close player">
+    <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <span>NOW PLAYING</span>
+  <button class="icon-btn" id="queueToggle" aria-label="Open queue">☷</button>
+</div>
+
 
       <div class="player-art-wrap">
         <div class="player-art" id="playerArt">♫</div>
@@ -342,6 +344,24 @@
         <button class="control-btn" id="repeatBtn" aria-label="Repeat">↻</button>
       </div>
 
+      
+<div class="queue-panel hidden" id="queuePanel">
+  <div class="queue-header">
+    <div>
+      <span class="eyebrow">YOUR PLAYBACK</span>
+      <h3>Up Next</h3>
+    </div>
+    <button class="text-btn" id="closeQueue">Close</button>
+  </div>
+
+  <div id="queueTracks" class="queue-tracks"></div>
+
+  <button class="outline-btn" id="addQueueTracks">
+    + Add songs
+  </button>
+</div>
+
+      
       <div class="lyrics-panel" id="lyricsPanel">
   <div class="lyrics-header">
     <span>LYRICS</span>
