@@ -1145,3 +1145,31 @@ button {
     color: #ff526d;
   }
 }
+
+
+/* FULL PLAYER — SHOW COMPLETE SONG TITLE */
+.player-track-info {
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.player-track-info > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-track-info h2 {
+  max-width: 100% !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.2;
+  height: auto;
+}
+
+.player-track-info p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
