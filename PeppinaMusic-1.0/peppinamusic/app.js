@@ -295,14 +295,14 @@ function render() {
     `${localCount} tracks stored in this browser. Your original files remain on your device.`;
 }
 
-// LOAD LOCAL AND CLOUD MUSIC TOGETHER
+
 async function loadData() {
   localTracks = await all('tracks');
-  playlists = await all('playlists');
 
   await fetchCloudTracks();
+  await loadCloudPlaylists();
 
-  // Keep local tracks and cloud tracks together in the main library.
+  // Keep local tracks and cloud tracks together.
   const localMusic = localTracks.filter(
     t => t.source !== 'cloud-saved'
   );
@@ -313,6 +313,56 @@ async function loadData() {
 
   render();
 }
+
+// LOAD AND SYNCHRONISE PLAYLISTS
+async function loadCloudPlaylists() {
+  const localPlaylists = await all('playlists');
+
+  try {
+    const response = await cloudRequest('/api/playlists');
+    const data = await response.json();
+
+    const remotePlaylists = data.playlists || [];
+    const remoteIds = new Set(
+      remotePlaylists.map(p => String(p.id))
+    );
+
+    // Upload existing local playlists that are not in the cloud.
+    for (const p of localPlaylists) {
+      if (!remoteIds.has(String(p.id))) {
+        await cloudRequest('/api/playlists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: p.id,
+            name: p.name,
+            trackIds: p.trackIds || []
+          })
+        });
+
+        remotePlaylists.push(p);
+      }
+    }
+
+    // Use cloud playlists as the shared version on every device.
+    playlists = remotePlaylists.map(p => ({
+      id: String(p.id),
+      name: p.name,
+      trackIds: p.trackIds || [],
+      createdAt: Number(p.created_at || p.createdAt) || Date.now()
+    }));
+
+    // Keep a local copy for offline access.
+    for (const p of playlists) {
+      await put('playlists', p);
+    }
+
+  } catch (error) {
+    console.warn('Could not synchronise cloud playlists:', error);
+    playlists = localPlaylists;
+  }
+}
+
 
 function showView(name) {
   document.querySelectorAll('.view').forEach(v =>
@@ -828,20 +878,36 @@ function searchTracks(q) {
 
 
 // PLAYLISTS
+
 async function createPlaylist() {
   const name = prompt('Give your playlist a name');
   if (!name || !name.trim()) return;
 
-  await put('playlists', {
+  const playlist = {
     id: uid(),
     name: name.trim(),
     trackIds: [],
     createdAt: Date.now()
-  });
+  };
 
-  await loadData();
-  toast('Playlist created');
+  try {
+    await cloudRequest('/api/playlists', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(playlist)
+    });
+
+    await put('playlists', playlist);
+    await loadData();
+    toast('Playlist created and synced');
+
+  } catch (error) {
+    await put('playlists', playlist);
+    await loadData();
+    toast('Playlist saved locally. Cloud sync failed: ' + error.message);
+  }
 }
+
 
 async function openPlaylist(id) {
   const p = playlists.find(x => x.id === id);
@@ -889,20 +955,51 @@ async function openPlaylist(id) {
 
     const n = Number(choice) - 1;
 
-    if (available[n]) {
-      p.trackIds.push(available[n].id);
-      await put('playlists', p);
-      await loadData();
-      openPlaylist(id);
-    }
+    
+if (available[n]) {
+  const updatedPlaylist = {
+    ...p,
+    trackIds: [...p.trackIds, available[n].id]
   };
 
-  $('deletePlaylist').onclick = async () => {
-    if (confirm(`Delete playlist “${p.name}”?`)) {
+  try {
+    await cloudRequest('/api/playlists', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatedPlaylist)
+    });
+
+    await put('playlists', updatedPlaylist);
+    await loadData();
+    openPlaylist(id);
+
+    toast('Song added and synced');
+  } catch (error) {
+    toast('Could not sync playlist: ' + error.message);
+  }
+}
+
+  };
+
+  
+$('deletePlaylist').onclick = async () => {
+  if (confirm(`Delete playlist “${p.name}”?`)) {
+    try {
+      await cloudRequest(
+        '/api/playlists/' + encodeURIComponent(id),
+        { method: 'DELETE' }
+      );
+
       await del('playlists', id);
       await loadData();
+
+      toast('Playlist deleted from all devices');
+    } catch (error) {
+      toast('Could not delete playlist: ' + error.message);
     }
-  };
+  }
+};
+
 }
 
 // EDIT SONG DETAILS
@@ -1542,9 +1639,22 @@ $('miniNext').onclick = () => nextTrack(1);
         const pl = playlists[Number(p) - 1];
 
         if (pl && !pl.trackIds.includes(t.id)) {
-          pl.trackIds.push(t.id);
-          put('playlists', pl).then(loadData);
-        }
+  const updatedPlaylist = {
+    ...pl,
+    trackIds: [...pl.trackIds, t.id]
+  };
+
+  cloudRequest('/api/playlists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updatedPlaylist)
+  })
+    .then(() => put('playlists', updatedPlaylist))
+    .then(loadData)
+    .catch(error => {
+      toast('Could not sync playlist: ' + error.message);
+    });
+}
 
       } else if (action === '5') {
         changeTrackArtwork(t);
