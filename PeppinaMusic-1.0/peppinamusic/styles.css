@@ -1199,3 +1199,83 @@ button {
     touch-action: manipulation;
   }
 }
+
+/* =================================
+   PEPPINAMUSIC — LIVE LYRICS
+================================= */
+
+.lyrics-panel {
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 16px;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lyrics-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: #ff526d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+#lyricsStatus {
+  color: #999;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.lyrics-content {
+  max-height: 150px;
+  overflow-y: auto;
+  text-align: center;
+  scrollbar-width: thin;
+  scrollbar-color: #e51d3f transparent;
+}
+
+.lyrics-content p {
+  margin: 10px 0;
+  color: #85858d;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: color .25s, transform .25s;
+}
+
+.lyrics-content p.active {
+  color: #ff526d;
+  font-size: 18px;
+  transform: scale(1.02);
+}
+
+.lyrics-placeholder {
+  color: #92949e !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+}
+
+@media (min-width: 900px) {
+  .player-overlay {
+    grid-template-rows:
+      55px minmax(0, 1fr) auto auto minmax(100px, .65fr) 55px;
+  }
+
+  .lyrics-panel {
+    grid-column: 2;
+    grid-row: 5;
+    margin: 0;
+  }
+
+  .player-bottom {
+    grid-row: 6;
+  }
+}
