@@ -931,3 +931,158 @@ button {
     font-size: 10px;
   }
 }
+
+
+
+/* =========================================
+   PEPPINAMUSIC — DESKTOP FLOATING PLAYER
+========================================= */
+
+@media (min-width: 900px) {
+
+  .mini-player {
+    position: fixed;
+    left: auto !important;
+    right: 32px !important;
+    bottom: 30px !important;
+    transform: none !important;
+
+    width: 290px !important;
+    height: auto !important;
+    min-height: 390px;
+
+    display: grid;
+    grid-template-columns: 1fr 42px 42px;
+    grid-template-rows: 245px auto 42px 4px;
+    grid-template-areas:
+      "art art art"
+      "meta meta meta"
+      "like spacer play"
+      "progress progress progress";
+
+    gap: 10px;
+    padding: 18px;
+    overflow: hidden;
+
+    background: linear-gradient(160deg, #25141a, #151416 75%);
+    border: 1px solid rgba(229, 29, 63, .38);
+    border-radius: 22px;
+
+    box-shadow:
+      0 18px 55px rgba(0,0,0,.55),
+      0 0 28px rgba(229,29,63,.10);
+
+    z-index: 20;
+  }
+
+  /* Large album artwork */
+  .mini-art {
+    grid-area: art;
+    width: 100%;
+    height: 245px;
+    border-radius: 15px;
+    background-size: cover !important;
+    background-position: center !important;
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 25px rgba(0,0,0,.35);
+  }
+
+  /* Song information */
+  .mini-meta {
+    grid-area: meta;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    padding: 5px 2px;
+    overflow: hidden;
+  }
+
+  .mini-meta strong {
+    display: block;
+    font-size: 16px;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-meta span {
+    display: block;
+    font-size: 12px;
+    margin-top: 5px;
+    color: #aaa1a6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Like button */
+  .mini-like {
+    grid-area: like;
+    justify-self: start;
+    align-self: center;
+    font-size: 23px;
+    color: #ff526d;
+  }
+
+  /* Play button */
+  .mini-play {
+    grid-area: play;
+    justify-self: end;
+    align-self: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #e51d3f;
+    color: white;
+    display: grid;
+    place-items: center;
+  }
+
+  .mini-play svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  /* Playback progress */
+  .mini-progress {
+    grid-area: progress;
+    position: relative;
+    width: 0;
+    height: 4px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #c90d35, #ff526d);
+  }
+
+  /* Long song titles scroll on hover */
+  .mini-meta strong:hover {
+    text-overflow: clip;
+    overflow: visible;
+    animation: miniTitleScroll 7s linear infinite;
+  }
+
+  @keyframes miniTitleScroll {
+    0%, 15% {
+      transform: translateX(0);
+    }
+    85%, 100% {
+      transform: translateX(calc(-100% + 250px));
+    }
+  }
+
+  .mini-meta strong {
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .mini-meta:hover strong {
+    max-width: none;
+  }
+}
+
+/* Keep the existing horizontal player on mobile */
+@media (max-width: 899px) {
+  .mini-player {
+    display: flex;
+  }
+}
