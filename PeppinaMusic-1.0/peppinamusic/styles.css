@@ -1182,3 +1182,20 @@ button {
     display: none !important;
   }
 }
+
+/* APP-LIKE MOBILE EXPERIENCE */
+@media (max-width: 899px) {
+  html,
+  body {
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button,
+  a,
+  .track-row,
+  .quick-card {
+    touch-action: manipulation;
+  }
+}
