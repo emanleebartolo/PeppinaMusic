@@ -1579,3 +1579,197 @@ button {
 .lyrics-panel {
   cursor: pointer;
 }
+
+
+/* =========================================
+   PEPPINAMUSIC — UP NEXT QUEUE
+========================================= */
+
+.queue-panel {
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 17px;
+  background: linear-gradient(145deg, #21171b, #171619);
+  border: 1px solid rgba(229, 29, 63, .28);
+  border-radius: 17px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .2);
+}
+
+.queue-panel.hidden {
+  display: none !important;
+}
+
+.queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.queue-header .eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: #ff526d;
+}
+
+.queue-header h3 {
+  margin: 0;
+  color: #fff;
+  font: 700 21px 'Space Grotesk', sans-serif;
+  letter-spacing: -.5px;
+}
+
+#closeQueue {
+  color: #ff7185;
+}
+
+.queue-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #e51d3f transparent;
+}
+
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 9px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(255, 255, 255, .045);
+  border-radius: 11px;
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.queue-row:hover {
+  background: rgba(229, 29, 63, .09);
+  border-color: rgba(229, 29, 63, .2);
+}
+
+.queue-number {
+  width: 22px;
+  flex-shrink: 0;
+  color: #ff526d;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.queue-song {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.queue-song strong {
+  display: block;
+  color: #f5f5f6;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-song span {
+  display: block;
+  margin-top: 4px;
+  color: #a0a0a8;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-row button {
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #d7cbd0;
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.queue-row button:hover {
+  color: white;
+  background: #e51d3f;
+  border-color: #e51d3f;
+}
+
+#addQueueTracks {
+  width: 100%;
+  margin-top: 13px;
+  color: #fff;
+  border-color: rgba(229, 29, 63, .45);
+  background: rgba(229, 29, 63, .09);
+}
+
+#addQueueTracks:hover {
+  background: rgba(229, 29, 63, .2);
+  border-color: #ff526d;
+}
+
+@media (max-width: 420px) {
+  .queue-panel {
+    padding: 13px;
+  }
+
+  .queue-row {
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .queue-row button {
+    width: 27px;
+    height: 27px;
+  }
+}
+
+/* Desktop player queue and lyrics layout */
+@media (min-width: 900px) {
+  .player-overlay {
+    grid-template-rows:
+      55px
+      minmax(0, 1fr)
+      auto
+      auto
+      auto
+      minmax(100px, .65fr)
+      55px;
+  }
+
+  .player-art-wrap {
+    grid-row: 2 / 7;
+  }
+
+  .queue-panel {
+    grid-column: 2;
+    grid-row: 5;
+    max-height: 230px;
+    margin: 0;
+  }
+
+  .queue-tracks {
+    max-height: 135px;
+  }
+
+  .lyrics-panel {
+    grid-column: 2;
+    grid-row: 6;
+  }
+
+  .player-bottom {
+    grid-row: 7;
+  }
+}
