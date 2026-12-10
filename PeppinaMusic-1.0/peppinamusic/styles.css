@@ -897,3 +897,37 @@ button {
     grid-row: 5;
   }
 }
+
+
+/* DESKTOP — FLOATING MINI PLAYER IN BOTTOM-RIGHT CORNER */
+@media (min-width: 900px) {
+  .mini-player {
+    left: auto !important;
+    right: 28px !important;
+    bottom: 28px !important;
+    transform: none !important;
+    width: 350px !important;
+    max-width: calc(100% - 180px);
+    height: 76px;
+    padding: 10px 13px;
+    border-radius: 16px;
+    z-index: 20;
+  }
+
+  .mini-art {
+    width: 50px;
+    height: 50px;
+  }
+
+  .mini-meta {
+    min-width: 0;
+  }
+
+  .mini-meta strong {
+    font-size: 12px;
+  }
+
+  .mini-meta span {
+    font-size: 10px;
+  }
+}
