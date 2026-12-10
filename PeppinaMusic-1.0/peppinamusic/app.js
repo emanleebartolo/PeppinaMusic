@@ -660,7 +660,68 @@ function updatePlayerUI() {
     t.source === 'cloud' || t.source === 'cloud-saved'
       ? 'PEPPINAMUSIC CLOUD'
       : 'PEPPINAMUSIC LIBRARY';
+    updateMediaSession();
 }
+
+
+function updateMediaSession() {
+  if (!('mediaSession' in navigator) || !currentTrack) return;
+
+  const t = currentTrack;
+
+  const artwork = t.artwork
+    ? [{
+        src: t.artwork,
+        sizes: '512x512',
+        type: 'image/jpeg'
+      }]
+    : [];
+
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: t.title || 'Unknown song',
+    artist: t.artist || 'Unknown artist',
+    album: t.album || 'PeppinaMusic',
+    artwork
+  });
+
+  navigator.mediaSession.playbackState =
+    audio.paused ? 'paused' : 'playing';
+
+  const setHandler = (action, handler) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch (error) {
+      // Ignore actions not supported by this browser.
+    }
+  };
+
+  setHandler('play', () => {
+    audio.play().catch(() => {});
+  });
+
+  setHandler('pause', () => {
+    audio.pause();
+  });
+
+  setHandler('previoustrack', () => {
+    if (audio.currentTime > 3) {
+      audio.currentTime = 0;
+    } else {
+      nextTrack(-1);
+    }
+  });
+
+  setHandler('nexttrack', () => {
+    nextTrack(1);
+  });
+
+  setHandler('seekto', details => {
+    if (details.seekTime != null) {
+      audio.currentTime = details.seekTime;
+    }
+  });
+}
+
 
 function togglePlay() {
   if (!currentTrack) {
