@@ -8,6 +8,11 @@ const ASSETS = [
   './app.js',
   './manifest.webmanifest',
   './icon.svg'
+    './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './favicon-32.png',
+  './favicon-16.png'
 ];
 
 // Install the new version.
