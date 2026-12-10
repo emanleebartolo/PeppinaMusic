@@ -506,3 +506,38 @@ button {
     box-shadow: 0 12px 35px rgba(120, 10, 35, .15);
   }
 }
+
+
+
+/* DESKTOP WIDTH FIX */
+@media (min-width: 900px) {
+
+  .app-shell {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .main-content {
+    width: calc(100% - 132px) !important;
+    max-width: none !important;
+    margin: 0 0 0 132px !important;
+    padding-left: 48px !important;
+    padding-right: 48px !important;
+  }
+
+  #view-home.view.active {
+    width: 100%;
+    grid-template-columns:
+      minmax(0, 1.1fr)
+      minmax(0, .9fr);
+    column-gap: 40px;
+  }
+
+  .hero-card {
+    width: 100%;
+  }
+
+  .playlist-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
