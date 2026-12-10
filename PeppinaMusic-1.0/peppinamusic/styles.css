@@ -1173,3 +1173,12 @@ button {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+
+/* MOBILE — HIDE MINI PLAYER SKIP BUTTONS */
+@media (max-width: 899px) {
+  .mini-previous,
+  .mini-next {
+    display: none !important;
+  }
+}
