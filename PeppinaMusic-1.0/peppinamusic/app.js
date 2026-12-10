@@ -426,6 +426,7 @@ function renderLyrics(result) {
 }
 
 
+
 function updateActiveLyric() {
   if (!currentLyricsSynced || !currentLyrics.length || !currentTrack) {
     return;
@@ -443,34 +444,43 @@ function updateActiveLyric() {
 
   if (activeIndex < 0) return;
 
-  const content = $('lyricsContent');
-  const activeElement = content.querySelector(
-    `[data-lyric-index="${activeIndex}"]`
-  );
+  // Update and scroll each lyrics view independently.
+  const containers = [
+    $('lyricsContent'),
+    $('fullscreenLyricsContent')
+  ];
 
-  if (!activeElement || activeElement.classList.contains('active')) {
-    return;
-  }
+  containers.forEach(content => {
+    const activeElement = content.querySelector(
+      `[data-lyric-index="${activeIndex}"]`
+    );
 
-  content.querySelector('.active')?.classList.remove('active');
-  activeElement.classList.add('active');
+    if (!activeElement) return;
 
-  // Scroll only inside the lyrics panel, not the whole player.
-  const linePosition =
-    activeElement.getBoundingClientRect().top -
-    content.getBoundingClientRect().top +
-    content.scrollTop;
+    const alreadyActive = activeElement.classList.contains('active');
 
-  const targetPosition =
-    linePosition -
-    (content.clientHeight / 2) +
-    (activeElement.offsetHeight / 2);
+    content.querySelector('.active')?.classList.remove('active');
+    activeElement.classList.add('active');
 
-  content.scrollTo({
-    top: Math.max(0, targetPosition),
-    behavior: 'smooth'
+    if (alreadyActive) return;
+
+    const linePosition =
+      activeElement.getBoundingClientRect().top -
+      content.getBoundingClientRect().top +
+      content.scrollTop;
+
+    const targetPosition =
+      linePosition -
+      (content.clientHeight / 2) +
+      (activeElement.offsetHeight / 2);
+
+    content.scrollTo({
+      top: Math.max(0, targetPosition),
+      behavior: 'smooth'
+    });
   });
 }
+
 
 
 // PLAY TRACK
