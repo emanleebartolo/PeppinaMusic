@@ -289,6 +289,145 @@ export default {
         return json({ error: "Authentication required" }, 401, request);
       }
 
+      
+      // =========================================
+      // CLOUD-SYNCHRONISED FAVOURITES
+      // =========================================
+
+      if (path === "/api/favorites" && method === "GET") {
+        const result = await env.DB.prepare(`
+          SELECT track_id FROM library_favorites
+          ORDER BY created_at DESC
+        `).all();
+
+        return json({
+          favorites: result.results.map(row => row.track_id)
+        }, 200, request);
+      }
+
+      if (path === "/api/favorites" && method === "POST") {
+        const body = await request.json();
+        const trackId = String(body.trackId || "");
+
+        if (!trackId) {
+          return json({ error: "Track ID is required" }, 400, request);
+        }
+
+        const track = await env.DB.prepare(
+          "SELECT id FROM tracks WHERE id = ?"
+        ).bind(trackId).first();
+
+        if (!track) {
+          return json({ error: "Cloud track not found" }, 404, request);
+        }
+
+        await env.DB.prepare(`
+          INSERT INTO library_favorites (track_id, created_at)
+          VALUES (?, ?)
+          ON CONFLICT(track_id) DO NOTHING
+        `).bind(trackId, Date.now()).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
+      const favoriteMatch = path.match(
+        /^\/api\/favorites\/([^/]+)$/
+      );
+
+      if (favoriteMatch && method === "DELETE") {
+        const trackId = decodeURIComponent(favoriteMatch[1]);
+
+        await env.DB.prepare(
+          "DELETE FROM library_favorites WHERE track_id = ?"
+        ).bind(trackId).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
+
+      // =========================================
+      // CLOUD-SYNCHRONISED PLAYLISTS
+      // =========================================
+
+      if (path === "/api/playlists" && method === "GET") {
+        const result = await env.DB.prepare(`
+          SELECT id, name, track_ids, created_at, updated_at
+          FROM library_playlists
+          ORDER BY updated_at DESC
+        `).all();
+
+        const resultPlaylists = result.results.map(row => ({
+          ...row,
+          trackIds: JSON.parse(row.track_ids || "[]")
+        }));
+
+        return json({
+          playlists: resultPlaylists
+        }, 200, request);
+      }
+
+      if (path === "/api/playlists" && method === "POST") {
+        const body = await request.json();
+
+        const id = String(body.id || "");
+        const name = String(body.name || "").trim();
+        const trackIds = Array.isArray(body.trackIds)
+          ? body.trackIds
+          : [];
+
+        if (!id || !name) {
+          return json({
+            error: "Playlist ID and name are required"
+          }, 400, request);
+        }
+
+        if (
+          trackIds.length > 500 ||
+          !trackIds.every(trackId =>
+            typeof trackId === "string" && trackId.length <= 512
+          )
+        ) {
+          return json({
+            error: "Invalid playlist track list"
+          }, 400, request);
+        }
+
+        const now = Date.now();
+
+        await env.DB.prepare(`
+          INSERT INTO library_playlists
+            (id, name, track_ids, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            track_ids = excluded.track_ids,
+            updated_at = excluded.updated_at
+        `).bind(
+          id,
+          name,
+          JSON.stringify(trackIds),
+          now,
+          now
+        ).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
+      const playlistMatch = path.match(
+        /^\/api\/playlists\/([^/]+)$/
+      );
+
+      if (playlistMatch && method === "DELETE") {
+        const id = decodeURIComponent(playlistMatch[1]);
+
+        await env.DB.prepare(
+          "DELETE FROM library_playlists WHERE id = ?"
+        ).bind(id).run();
+
+        return json({ ok: true }, 200, request);
+      }
+
+
       // GET MUSIC LIBRARY
       if (path === "/api/tracks" && method === "GET") {
         const result = await env.DB.prepare(`
