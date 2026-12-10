@@ -70,6 +70,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 
 function toast(msg) {
   const t = $('toast');
+  if (!t) {
+    console.warn(msg);
+    return;
+  }
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.timer);
@@ -305,6 +309,7 @@ function showView(name) {
   );
 
   $('searchPanel').classList.add('hidden');
+
   $('searchInput').value = '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -411,11 +416,11 @@ function updatePlayerUI() {
     ? `<img src="${esc(t.artwork)}" alt="Album artwork">`
     : '♫';
 
-  $('miniArt').textContent = t.artwork ? '' : '♫';
+  $('miniOpen').textContent = t.artwork ? '' : '♫';
 
-  $('miniArt').style.background = t.artwork
+  $('miniOpen').style.background = t.artwork
     ? `center/cover url("${t.artwork}")`
-    : 'linear-gradient(145deg,#718c4f,#263b2b)';
+    : 'linear-gradient(145deg,#bd2949,#431421)';
 
   $('playingFrom').textContent =
     t.source === 'cloud' || t.source === 'cloud-saved'
@@ -662,6 +667,8 @@ function imageFileToSquareJpeg(file) {
         const side = Math.min(img.naturalWidth, img.naturalHeight);
         const sx = (img.naturalWidth - side) / 2;
         const sy = (img.naturalHeight - side) / 2;
+
+
         ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
         canvas.toBlob(blob => {
           URL.revokeObjectURL(objectUrl);
@@ -1016,7 +1023,7 @@ async function cloudSave(id) {
       }
     }
 
-    await put('tracks', {
+        await put('tracks', {
       id: uid(),
       cloudId,
       title: cloudTrack?.title ||
@@ -1283,3 +1290,4 @@ async function toggleCloudLike(t) {
     toast('Could not initialise music library');
   }
 })();
+
