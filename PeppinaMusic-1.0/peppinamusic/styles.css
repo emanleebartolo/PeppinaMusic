@@ -254,3 +254,255 @@ html {
     max-width: 620px;
   }
 }
+
+
+
+/* =========================================
+   PEPPINAMUSIC — PREMIUM RED THEME
+========================================= */
+
+:root {
+  --bg: #111113;
+  --panel: #1b1b1f;
+  --panel2: #252529;
+  --text: #f5f5f6;
+  --muted: #a0a0a8;
+  --line: #303035;
+
+  --green: #e51d3f;
+  --green2: #ff354f;
+  --pink: #ff7185;
+}
+
+/* Main background */
+body {
+  background: #111113;
+}
+
+.app-shell {
+  background:
+    radial-gradient(
+      ellipse at 85% 0%,
+      rgba(229, 29, 63, .09),
+      transparent 38%
+    ),
+    #111113;
+}
+
+/* Brand equaliser */
+.brand-mark span,
+.equalizer i {
+  background: #ed2345;
+}
+
+/* Highlight text */
+.eyebrow {
+  color: #ff4059;
+}
+
+.text-btn span {
+  color: #ff4059;
+}
+
+/* Home hero — red/orange gradient */
+.hero-card {
+  background:
+    radial-gradient(
+      circle at 85% 45%,
+      rgba(255, 75, 35, .35),
+      transparent 38%
+    ),
+    linear-gradient(
+      115deg,
+      #6f1025 0%,
+      #a91432 48%,
+      #e04425 100%
+    );
+
+  border: 1px solid rgba(255, 75, 85, .3);
+  box-shadow: 0 15px 45px rgba(120, 10, 35, .18);
+}
+
+.hero-copy p {
+  color: #f0cbd0;
+}
+
+.pill {
+  color: #ffe4e8;
+  background: rgba(255,255,255,.09);
+  border-color: rgba(255,255,255,.18);
+}
+
+.status-dot {
+  background: #ff536b;
+  box-shadow: 0 0 10px #ff536b;
+}
+
+/* Vinyl record */
+.vinyl-label {
+  background: radial-gradient(
+    circle at 35% 30%,
+    #ff8b55,
+    #e51d3f 60%,
+    #801026
+  );
+}
+
+.hero-glow {
+  background: rgba(255, 55, 55, .28);
+}
+
+/* Buttons */
+.primary-btn,
+.big-play,
+.avatar {
+  background: #e51d3f;
+  color: #ffffff;
+}
+
+.primary-btn:hover,
+.big-play:hover {
+  background: #ff354f;
+}
+
+/* Track covers */
+.cover {
+  background: linear-gradient(145deg, #9f1834, #35131e);
+  color: #ffe1e6;
+}
+
+.cover.c2 {
+  background: linear-gradient(145deg, #bd354b, #451b29);
+}
+
+.cover.c3 {
+  background: linear-gradient(145deg, #c45b38, #4b2028);
+}
+
+.cover.c4 {
+  background: linear-gradient(145deg, #73304b, #281b2b);
+}
+
+/* Quick cards */
+.quick-icon {
+  background: #451c2a;
+  color: #ff4964;
+}
+
+.heart-icon {
+  background: #49202e;
+  color: #ff7185;
+}
+
+/* Empty states */
+.empty-icon {
+  background: #391b25;
+  color: #ff4964;
+}
+
+/* Playlist cards */
+.playlist-art {
+  background: linear-gradient(145deg, #a91c3c, #35131f);
+  color: #ffe1e6;
+}
+
+/* Settings */
+.settings-symbol {
+  background: #451c2a;
+  color: #ff4964;
+}
+
+.text-field:focus {
+  border-color: #e51d3f;
+}
+
+/* Navigation */
+.nav-item.active {
+  color: #ff354f;
+}
+
+.nav-item.active .nav-icon {
+  color: #ff354f;
+}
+
+/* Mini player */
+.mini-player {
+  background: linear-gradient(110deg, #35151f, #24171d);
+  border-color: #692337;
+}
+
+.mini-art {
+  background: linear-gradient(145deg, #bd2949, #431421);
+}
+
+.mini-like {
+  color: #ff7185;
+}
+
+.mini-play {
+  color: #ff354f;
+}
+
+.mini-progress {
+  background: #ed2345;
+}
+
+/* Full screen player */
+.player-overlay {
+  background:
+    radial-gradient(
+      ellipse at 50% 20%,
+      #571627,
+      #211419 55%,
+      #111113
+    );
+}
+
+.player-art {
+  background: linear-gradient(145deg, #b92749, #38131f);
+}
+
+.player-heart,
+.control-btn.selected {
+  color: #ff4964;
+}
+
+.seek-area input {
+  accent-color: #ed2345;
+}
+
+.big-play {
+  background: #e51d3f;
+  color: #ffffff;
+}
+
+.player-bottom span:first-child {
+  color: #ff4964;
+}
+
+/* Toast messages */
+.toast {
+  background: #e51d3f;
+  color: #ffffff;
+}
+
+/* Search */
+.search-box:focus-within {
+  border-color: #a91c3c;
+}
+
+/* Smooth button transitions */
+button {
+  transition:
+    background-color .2s ease,
+    border-color .2s ease,
+    color .2s ease,
+    transform .2s ease;
+}
+
+/* Keep mobile layout unchanged */
+@media (max-width: 899px) {
+  .hero-card {
+    box-shadow: 0 12px 35px rgba(120, 10, 35, .15);
+  }
+}
